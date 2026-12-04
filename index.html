@@ -1,24 +1,23 @@
 <!doctype html>
-<html lang="de" data-theme="dark" data-accent="limette" data-design="sport">
+<html lang="de" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Aufwind</title>
   <meta name="description" content="Fitness für jeden Einstieg – kleine tägliche Challenges morgens und abends.">
-  <meta name="theme-color" content="#0b0c0f">
+  <meta name="theme-color" content="#1a1b1e">
   <script>
-    // Hell/Dunkel und Akzentfarbe vor dem ersten Zeichnen setzen (kein Aufblitzen)
+    // Hell/Dunkel vor dem ersten Zeichnen setzen (kein Aufblitzen)
     try {
       const st = JSON.parse(localStorage.getItem('aufwind:v1') || '{}').settings || {};
       const r = document.documentElement;
       if (st.theme) r.dataset.theme = st.theme === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : st.theme;
-      if (st.accent) r.dataset.accent = st.accent;
-      if (st.design) r.dataset.design = st.design;
     } catch { /* ohne gespeicherte Einstellungen */ }
   </script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>

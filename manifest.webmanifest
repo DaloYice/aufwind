@@ -6,8 +6,8 @@
   "start_url": "./#/heute",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0b0c0f",
-  "theme_color": "#0b0c0f",
+  "background_color": "#1a1b1e",
+  "theme_color": "#1a1b1e",
   "shortcuts": [
     { "name": "Jetzt trainieren", "short_name": "Starten", "url": "./#/start", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Schnell trainieren", "short_name": "Schnell", "url": "./#/uebungen", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },

@@ -5,7 +5,8 @@ import { writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const [proj = '.', out = join(tmpdir(), 'aufwind-smoke'), width = '412'] = process.argv.slice(2);
+// optional 4. Argument: light | dark (Farbschema für die Aufnahmen)
+const [proj = '.', out = join(tmpdir(), 'aufwind-smoke'), width = '412', theme = 'dark'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const PORT = 8099, DBG = 9333, WIDTH = Number(width);
@@ -113,6 +114,10 @@ try {
   log('Startlevel:', await ev(`document.querySelector('.level-badge').textContent`));
   await click('#next');
   await sleep(400);
+  if (theme === 'light') {
+    // über die echte Einstellung im Profil umschalten (die App hält ihren Zustand im Speicher)
+    await nav('#/profil'); await click('[data-theme-set="light"]'); await nav('#/heute');
+  }
   await shot('03-heute');
 
   // 2) Morgen-Challenge mit animierter Figur
