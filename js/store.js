@@ -24,6 +24,7 @@ export function migrate(p) {
   p.checkins ||= {};
   p.exLog ||= {};
   p.lastExtra ??= null;
+  p.road ??= null; // Road to 5K (ab v0.14.0), siehe js/core/road.js
   return normalizeRecords(p);
 }
 

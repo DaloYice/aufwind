@@ -177,7 +177,7 @@ export function runPlayer(challenge, settings, onDone, { allowPartial = false, h
       const timed = ex.unit === 'sek';
       body = `${hasFigure(ex.id) ? '<div class="fig-stage" id="fig"></div>' : `<div class="ex-icon">${ex.icon}</div>`}
         <h1>${esc(ex.name)}</h1>
-        <p class="muted">${CATEGORIES[ex.cat].label}${ex.perSide && timed ? ` · ${side === 1 ? 'erste' : 'zweite'} Seite` : ''}${step.unit && byId[ex.id].unit === 'wdh' ? ' · so viele wie möglich' : ''}</p>
+        <p class="muted">${step.label ? esc(step.label) : CATEGORIES[ex.cat].label}${ex.perSide && timed ? ` · ${side === 1 ? 'erste' : 'zweite'} Seite` : ''}${step.unit && byId[ex.id].unit === 'wdh' ? ' · so viele wie möglich' : ''}</p>
         ${timed && ex.cue ? `<div class="cue" data-phase="0" aria-live="polite">${esc(ex.cue[0][0])}</div>` : ''}
         ${timed ? ring(step.amount) : `<div class="rep-adjust"><button class="icon-btn" data-act="rep-" aria-label="Eine Wiederholung weniger">${ICON.minus}</button>
           <div class="count" aria-live="polite">${actual}×</div><button class="icon-btn" data-act="rep+" aria-label="Eine Wiederholung mehr">${ICON.plus}</button></div>
@@ -240,7 +240,7 @@ export function runPlayer(challenge, settings, onDone, { allowPartial = false, h
     const ex = exOf(step);
     actual = step.amount;
     render();
-    say(`${ex.name}. ${fmtAmount(ex, step.amount).replace('Sek', 'Sekunden').replace('×', ' mal')}`, settings.speech);
+    say(`${ex.name}${step.label ? `, ${step.label.split(' – ')[0]}` : ''}. ${fmtAmount(ex, step.amount).replace('Sek', 'Sekunden').replace('Min', 'Minuten').replace('×', ' mal')}`, settings.speech);
     if (ex.unit === 'sek') startTimer(step.amount);
   }
 

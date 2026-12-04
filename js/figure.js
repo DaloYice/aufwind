@@ -78,6 +78,12 @@ function propsSVG(props = []) {
     if (type === 'wall') return `<path d="M${x} 20 V185" class="prop thick"/>`;
     if (type === 'table') return `<rect x="${x}" y="${y}" width="${200 - x}" height="7" rx="2" class="prop-fill"/><path d="M${x + 8} ${y + 7} V185 M196 ${y + 7} V185" class="prop"/>`;
     if (type === 'stairs') return `<path d="M${x} 185 V170 H${x + 30} V155 H${x + 60} V140 H200" class="prop thick"/>`;
+    if (type === 'bike') {
+      // Rad auf der Rolle (Seitenansicht): Laufräder, Rahmen, Sattel, Lenker, Rollen-Ständer unter dem Hinterrad
+      return `<circle cx="52" cy="160" r="25" class="prop"/><circle cx="156" cy="160" r="25" class="prop"/>`
+        + `<path d="M52 160 L112 162 L86 124 M112 162 L140 120 L88 122 M140 120 L156 160 M140 120 L144 104 H156" class="prop"/>`
+        + `<rect x="74" y="119" width="26" height="5" rx="2" class="prop-fill"/><path d="M52 160 L36 186 M52 160 L68 186" class="prop"/>`;
+    }
     if (type === 'mat') return `<rect x="10" y="184" width="180" height="4" rx="2" class="prop-fill"/>`;
     if (type === 'bar') return `<path d="M${x - 20} ${y} H${x + 20}" class="prop thick"/><path d="M${x - 20} ${y} V12 M${x + 20} ${y} V12" class="prop"/>`;
     return '';

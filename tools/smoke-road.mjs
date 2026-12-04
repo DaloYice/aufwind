@@ -1,0 +1,169 @@
+// Rauchtest „Road to 5K“ über das Chrome DevTools Protocol (headless Chrome).
+// node tools/smoke-road.mjs <projektordner> <ausgabeordner> [breite=412] [light|dark]  → Screenshots + JS-Fehler
+import { spawn } from 'node:child_process';
+import { writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+
+const [proj = '.', out = join(tmpdir(), 'aufwind-road'), width = '412', theme = 'dark'] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const PORT = 8098, DBG = 9334, WIDTH = Number(width);
+
+const server = spawn(process.execPath, [join(proj, 'server.mjs'), String(PORT)], { stdio: 'ignore' });
+const profileDir = join(tmpdir(), 'aufwind-road-' + Date.now());
+const chrome = spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', [
+  '--headless=new', `--remote-debugging-port=${DBG}`, `--user-data-dir=${profileDir}`, '--no-first-run', '--mute-audio', 'about:blank',
+], { stdio: 'ignore' });
+
+let ws, id = 0;
+const pending = new Map();
+const errors = [];
+const log = (...a) => console.log('•', ...a);
+const send = (method, params = {}) => new Promise((res) => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
+async function ev(expr) {
+  const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.exceptionDetails) throw new Error('Eval: ' + expr.slice(0, 80) + ' → ' + (r.exceptionDetails.exception?.description || r.exceptionDetails.text));
+  return r.result.value;
+}
+async function shot(name, full = true) {
+  await sleep(500);
+  const h = full ? await ev('document.documentElement.scrollHeight') : 915;
+  const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: full, clip: { x: 0, y: 0, width: WIDTH, height: h, scale: 1 } });
+  writeFileSync(join(out, name + '.png'), Buffer.from(r.data, 'base64'));
+}
+const click = (sel) => ev(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) throw new Error('fehlt: ' + ${JSON.stringify(sel)}); el.click(); return true; })()`);
+const fill = (sel, v) => ev(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.value = ${JSON.stringify(v)}; el.dispatchEvent(new Event('input', {bubbles:true})); })()`);
+const exists = (sel) => ev(`!!document.querySelector(${JSON.stringify(sel)})`);
+const nav = async (hash) => { await ev(`location.hash = '${hash}'`); await sleep(400); };
+const text = (sel) => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent.replace(/\\s+/g, ' ').trim()`);
+const state = () => ev(`JSON.parse(localStorage.getItem('aufwind:v1'))`);
+/** Zustand im localStorage ändern und neu laden (die App liest ihn beim Start). */
+async function patch(fnSrc) {
+  await ev(`(() => { const s = JSON.parse(localStorage.getItem('aufwind:v1')); const p = s.profiles[0];
+    const key = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return key(d); };
+    (${fnSrc})(p, day, s); localStorage.setItem('aufwind:v1', JSON.stringify(s)); })()`);
+  await send('Page.reload'); await sleep(1500);
+}
+
+const PROFILE = `(() => {
+  const key = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return key(d); };
+  const p = { id: 'roadtest', name: 'Testi', emoji: '🦊', createdAt: day(30), level: 4, levelSince: day(30), levelHistory: [{ date: day(30), level: 4 }],
+    intensity: 1, answers: { age: 32, heightCm: 181, weightKg: 116 }, assessment: {}, sessions: [], habits: {},
+    logs: { weight: [{ date: day(28), value: 116 }, { date: day(14), value: 115.2 }, { date: day(2), value: 114.4 }], steps: [], waist: [], hip: [] },
+    badges: {}, bestStreak: 0, reminders: { morning: '07:30', evening: '19:00' }, why: '', plan: { morning: '', evening: '' } };
+  localStorage.setItem('aufwind:v1', JSON.stringify({ profiles: [p], activeId: p.id, deletedProfiles: [],
+    settings: { speech: false, sound: false, notify: false, fontSize: 'normal', rest: 'kurz', theme: '${theme}' } }));
+})()`;
+
+try {
+  let targets;
+  for (let k = 0; k < 40; k++) {
+    try { targets = await (await fetch(`http://localhost:${DBG}/json`)).json(); break; } catch { await sleep(250); }
+  }
+  ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
+  await new Promise((r) => (ws.onopen = r));
+  ws.onmessage = (m) => {
+    const msg = JSON.parse(m.data);
+    if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg.result || {}); pending.delete(msg.id); }
+    if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
+    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push('console: ' + msg.params.args.map((a) => a.value ?? a.description).join(' '));
+    if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error' && !/favicon/.test(msg.params.entry.url || '') && !/navigator.vibrate/.test(msg.params.entry.text)) errors.push('log: ' + msg.params.entry.text + ' ' + (msg.params.entry.url || ''));
+  };
+  await send('Runtime.enable'); await send('Page.enable'); await send('Log.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: 915, deviceScaleFactor: 1, mobile: true });
+  await send('Page.navigate', { url: `http://localhost:${PORT}/#/heute` });
+  await sleep(1200);
+  await ev(PROFILE);
+  await send('Page.reload'); await sleep(1500);
+
+  // 1) Einrichten über das Profil
+  await nav('#/profil');
+  await click('#road-setup'); await sleep(300);
+  log('Vorbelegt – Alter/Größe/Gewicht:', await ev(`[document.querySelector('#rs-age').value, document.querySelector('#rs-height').value, document.querySelector('#rs-weight').value].join(' / ')`));
+  await click('#rs-back'); await click('#rs-calf');
+  await fill('#rs-notes', 'Bandscheibe L4/L5, Wade beim Staffellauf');
+  await fill('#rs-weight', '114');
+  await shot('r01-einrichten', false);
+  await click('#rs-save'); await sleep(600);
+  let st = await state();
+  log('Road angelegt:', JSON.stringify({ phase: st.profiles[0].road.phase, race: st.profiles[0].road.raceDate, back: st.profiles[0].road.conditions.back, rolle: st.profiles[0].road.gear.rolle }));
+  log('Heute – Einheit:', await text('.road-today h2'), '·', await text('.road-today .meta'));
+  await shot('r02-heute');
+
+  // 2) Drei Wochen Verlauf → Phase 1 erfüllt
+  await patch(`(p, day) => {
+    p.road.phaseSince = day(24); p.road.startedAt = day(24); p.road.phaseHistory = [{ date: day(24), phase: 1, reason: 'Start' }];
+    for (let n = 23; n >= 1; n -= 2) p.sessions.push({ id: 's' + n, date: day(n), slot: 'road', feedback: n % 6 === 1 ? 'leicht' : 'passt', durationSec: 780, title: 'Rollentrainer', cats: { ausdauer: 700 } });
+    p.sessions.sort((a, b) => a.date.localeCompare(b.date));
+  }`);
+  log('Banner „Bereit“:', await exists('.banner [data-open-phase]'));
+  await shot('r03-heute-bereit');
+  await click('#road-phase'); await sleep(400);
+  await shot('r04-phase1', false);
+  await click('#ph-next'); await sleep(600);
+  st = await state();
+  log('Nach Wechsel:', st.profiles[0].road.phase, st.profiles[0].road.phaseHistory.at(-1).reason);
+
+  // 3) Phase 2: Belastungstest eintragen
+  await click('#road-phase'); await sleep(400);
+  await click('[data-test="wade1"]'); await sleep(300);
+  await fill('#tv', '14');
+  await shot('r05-test', false);
+  await click('#tv-save'); await sleep(500);
+  await shot('r06-phase2-kriterien', false);
+  await ev(`document.querySelector('[data-close]').click()`); await sleep(300);
+
+  // 4) Rückenbeschwerden heute → angepasst
+  await click('#ci-more'); await sleep(300);
+  await click('[data-group="pain"] [data-v="ruecken"]');
+  await click('#ci-save'); await sleep(500);
+  log('Mit Rücken:', await text('.road-today .slot-label'), '·', await text('.road-reasons'));
+  await shot('r07-angepasst');
+
+  // 5) Training durchspielen
+  if (await exists('#road-start')) {
+    await click('#road-start'); await sleep(800);
+    await click('[data-act="start"]'); await sleep(400);
+    log('Player – erste Übung:', await ev(`[...document.querySelectorAll('.player h2, .player p.muted')].slice(0, 2).map((e) => e.textContent.trim()).join(' | ')`));
+    await shot('r08-player', false);
+    for (let k = 0; k < 80 && !(await exists('[data-fb]')); k++) {
+      const act = await ev(`(document.querySelector('[data-act="next"]') || document.querySelector('[data-act="skip"]'))?.dataset.act`);
+      if (!act) { await sleep(200); continue; }
+      await click(`[data-act="${act}"]`); await sleep(60);
+    }
+    await click('[data-fb="passt"]'); await sleep(800);
+    st = await state();
+    log('Eingetragen:', JSON.stringify(st.profiles[0].sessions.filter((s) => s.slot === 'road').at(-1)));
+    await shot('r09-erledigt');
+  }
+
+  // 6) Phase 4 an einem beliebigen Tag + akuter Fall
+  await patch(`(p, day) => { p.road.phase = 4; p.road.phaseSince = day(15); p.checkins = {}; }`);
+  log('Phase 4 heute:', await text('.road-today h2'), '·', await text('.road-today .meta'));
+  await shot('r10-phase4');
+  await patch(`(p, day) => { p.checkins[day(0)] = { energy: 2, mood: 2, pain: ['wade'], acute: true }; }`);
+  log('Akut:', await text('.road-today h2'));
+  await shot('r11-akut', false);
+
+  // 7) Profil: Road-Bereich + beenden
+  await patch(`(p) => { p.checkins = {}; }`);
+  await nav('#/profil');
+  await shot('r12-profil', false);
+  await click('#road-end'); await sleep(400);
+  await nav('#/heute');
+  log('Nach Beenden zurück bei Challenges:', await exists('.session[class*="morning"], .session.evening, .session.morning'));
+
+  console.log(errors.length ? 'FEHLER:\n' + errors.join('\n') : 'Keine JS-Fehler.');
+} catch (e) {
+  console.log('ABBRUCH:', e.message, '\n', errors.join('\n'));
+  try { await shot('zz-abbruch'); } catch {}
+} finally {
+  ws?.close();
+  chrome.kill(); server.kill();
+  await sleep(500);
+  try { rmSync(profileDir, { recursive: true, force: true }); } catch {}
+  process.exit(0);
+}

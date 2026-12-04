@@ -226,10 +226,10 @@ try {
 
   // 5c) v0.5.0: Gewohnheit tauschen, Profil-Schnellwechsel, Schriftgröße
   await nav('#/heute');
-  if (await ev(`document.querySelector('#habit').checked`)) { await click('#habit'); await sleep(200); } // „Andere“ nur, solange nicht abgehakt
-  const h0 =await ev(`document.querySelector('#habit + span b').textContent`);
+  if (await ev(`document.querySelector('#habit').getAttribute('aria-pressed') === 'true'`)) { await click('#habit'); await sleep(200); } // „Andere“ nur, solange nicht abgehakt
+  const h0 =await ev(`document.querySelector('#habit .tile-text').textContent`);
   await click('#habit-swap'); await sleep(200);
-  log('Gewohnheit getauscht:', h0 !== (await ev(`document.querySelector('#habit + span b').textContent`)));
+  log('Gewohnheit getauscht:', h0 !== (await ev(`document.querySelector('#habit .tile-text').textContent`)));
   log('Reihenfolge Heute:', await ev(`[...document.querySelectorAll('.session')].map((c) => c.className.replace('card session ', '')).join(' | ')`));
   await click('#avatar'); await sleep(300);
   await shot('27-profile', false);
@@ -247,6 +247,7 @@ try {
   // 5d) v0.6.0: Befinden, Schnell trainieren, Verlauf/Bestwerte
   await nav('#/heute');
   await shot('30-befinden-frage', false);
+  await click('#ci-more'); await sleep(300);
   await click('[data-group="energy"] [data-v="1"]'); await click('[data-group="pain"] [data-v="knie"]');
   await click('#ci-save'); await sleep(300);
   log('Befinden:', await ev(`document.querySelector('.checkin-mini b')?.textContent`), '· Hinweise:', await ev(`[...document.querySelectorAll('.adapt-note')].map((n) => n.textContent).join(' | ')`));

@@ -1,7 +1,8 @@
 // Übungsbibliothek. base = Menge je Level 1–8 (null oder fehlend = für dieses Level nicht vorgesehen).
 // unit: 'sek' (Zeit) oder 'wdh' (Wiederholungen). perSide: Menge gilt je Seite.
 // jump: Sprungübung – erst ab Level 6 und im Profil abschaltbar. equip: braucht eines dieser Geräte (Profil-Ausstattung).
-// special: nur in einer Trainingswelt (z. B. 'darts'), nie in den täglichen Challenges.
+// special: nur in einer Trainingswelt (z. B. 'darts') oder im Modus Road to 5K ('road'), nie in den täglichen Challenges.
+// common: häufige Ausführungsfehler (optional).
 // Grundsatz für Level 1–2: gelenkschonend, keine Sprünge, keine Bodenübungen.
 
 export const CATEGORIES = {
@@ -674,6 +675,89 @@ export const EXERCISES = [
     steps: ['In deinen Wurfstand gehen, Gewicht auf dem vorderen Bein.', 'Wurfarm in Zielposition, ruhig halten – Körper ganz still.', 'Schwerer: dabei die Augen kurz schließen.'],
     tip: 'Ein stiller Körper ist die Basis für gleiche Würfe. Spür, wo du schwankst.',
     easier: 'Hinteren Fuß stärker belasten.', harder: 'Auf dem vorderen Bein allein oder auf einem Kissen.',
+  },
+  // ---------- Ab v0.14.0: Road to 5K (special: 'road' – nur im Modus „Road to 5K“, nicht in den täglichen Challenges) ----------
+  // Auswahl mit Blick auf Rücken (Bandscheibe L4/L5: neutrale Wirbelsäule, keine Endpositionen in Beugung/Drehung,
+  // Rumpf nach dem McGill-Prinzip) und Wade (stufenweiser Aufbau: halten → beidbeinig → einbeinig → langsam absenken → Hüpfer).
+  {
+    id: 'rolle', name: 'Rollentrainer', icon: '🚴', cat: 'ausdauer', pos: 'sitzend', special: 'road',
+    unit: 'sek', base: [300, 360, 420, 480, 540, 600, 600, 600],
+    steps: ['Rad auf der Rolle, Sattelhöhe so, dass das Knie unten leicht gebeugt bleibt.', 'Locker treten, Oberkörper ruhig, Bauch leicht fest.', 'Tempo nach Ansage: „locker“ = du kannst ganze Sätze sprechen, „zügig“ = nur noch kurze Sätze.'],
+    tip: 'Gelenkschonendes Ausdauertraining – ideal, solange Laufen noch zu viel ist. Rücken lang, nicht runden.',
+    easier: 'Kleinerer Gang, langsamer treten.', harder: 'Etwas größerer Gang, aber weiter im Sprechtempo.',
+    common: ['Sattel zu tief – das belastet die Knie.', 'Runder Rücken über dem Lenker.'],
+  },
+  {
+    id: 'zuegiggehen', name: 'Zügig gehen', icon: '🚶‍♂️', cat: 'ausdauer', pos: 'stehend', special: 'road',
+    unit: 'sek', base: [300, 360, 420, 480, 540, 600, 600, 600],
+    steps: ['Aufrecht gehen, Blick nach vorne, Arme schwingen locker mit.', 'Schritte etwas schneller als beim Spaziergang – der Atem geht spürbar.', 'Sprechtest: kurze Sätze gehen noch, singen nicht mehr.'],
+    tip: 'Zügiges Gehen bereitet Sehnen und Waden auf das Laufen vor – ohne die Stoßbelastung.',
+    easier: 'Etwas langsamer, dafür gleichmäßig.', harder: 'Leichte Steigung oder Arme kräftiger mitnehmen.',
+    common: ['Zu lange Schritte – lieber kürzer und schneller.', 'Nach vorne gebeugt gehen.'],
+  },
+  {
+    id: 'wadenhalten', name: 'Zehenstand halten', icon: '🧍', cat: 'kraft', pos: 'stehend', special: 'road',
+    unit: 'sek', base: [20, 25, 30, 30, 40, 45, 45, 45],
+    steps: ['Mit den Händen leicht an Wand oder Stuhllehne abstützen.', 'Auf beide Fußballen hochdrücken – etwa halbe Höhe.', 'Position ruhig halten, normal weiteratmen.'],
+    tip: 'Halten ohne Bewegung ist der sanfteste Start für eine Wade nach Verletzung.',
+    easier: 'Nur ein kleines Stück hoch.', harder: 'Höher hinaus oder länger halten.',
+    common: ['Gewicht auf den Außenkanten der Füße.', 'Luft anhalten.'],
+  },
+  {
+    id: 'wadeneinbein', name: 'Einbeiniges Fersenheben', icon: '🦵', cat: 'kraft', pos: 'stehend', perSide: true, special: 'road',
+    unit: 'wdh', base: [5, 6, 8, 10, 12, 15, 18, 20],
+    steps: ['An Wand oder Stuhllehne festhalten, auf einem Bein stehen.', 'Langsam auf den Fußballen hochdrücken, so hoch es geht.', 'Kontrolliert wieder absenken – runter zählt so viel wie rauf.'],
+    tip: 'Laufen belastet die Wade mit dem Mehrfachen des Körpergewichts. Diese Übung ist dafür der wichtigste Baustein.',
+    easier: 'Beidbeinig hoch, einbeinig runter.', harder: 'Auf einer Stufe, die Ferse sinkt unter die Kante.',
+    common: ['Zu schnell – jede Wiederholung etwa 3 Sekunden.', 'Knie wird durchgedrückt statt leicht locker.'],
+  },
+  {
+    id: 'wadenexzentrisch', name: 'Fersen langsam absenken', icon: '⬇️', cat: 'kraft', pos: 'stehend', perSide: true, special: 'road',
+    unit: 'wdh', base: [5, 6, 8, 8, 10, 12, 12, 15],
+    steps: ['Mit beiden Füßen auf die Ballen hochdrücken, dabei festhalten.', 'Ein Bein anheben.', 'Auf dem anderen Bein ganz langsam absenken – etwa 4 Sekunden.'],
+    tip: 'Langsames Absenken macht Waden und Achillessehne belastbar – genau das, was beim Laufen gebraucht wird.',
+    easier: 'Langsam beidbeinig absenken.', harder: 'Auf einer Stufe bis unter die Kante absenken.',
+    common: ['Am Ende „fallen lassen“ statt bremsen.'],
+  },
+  {
+    id: 'soleussitzend', name: 'Fersenheben im Sitzen', icon: '🪑', cat: 'kraft', pos: 'sitzend', special: 'road',
+    unit: 'wdh', base: [12, 15, 15, 20, 20, 25, 25, 30],
+    steps: ['Auf die Stuhlkante setzen, Füße hüftbreit, Knie im rechten Winkel.', 'Hände auf die Oberschenkel, leicht nach unten drücken.', 'Fersen anheben und langsam wieder absenken.'],
+    tip: 'Mit gebeugtem Knie arbeitet vor allem der tiefe Wadenmuskel (Soleus) – er trägt beim Laufen am meisten.',
+    easier: 'Ohne Druck der Hände.', harder: 'Etwas Gewicht (z. B. Rucksack) auf die Oberschenkel.',
+    common: ['Nur auf die Zehen rollen statt auf die Ballen.'],
+  },
+  {
+    id: 'deadbug', name: 'Käfer (Dead Bug)', icon: '🐞', cat: 'kraft', pos: 'boden', perSide: true, special: 'road',
+    unit: 'wdh', base: [null, null, 6, 8, 8, 10, 10, 12],
+    steps: ['Auf den Rücken legen, Knie und Hüfte im rechten Winkel, Arme zur Decke.', 'Lendenwirbelsäule bleibt ruhig am Boden – Bauch leicht fest.', 'Gegenüberliegenden Arm und Bein langsam strecken, zurück, Seite wechseln.'],
+    tip: 'Rumpfstabilität ohne Rückenbeugung – bei Bandscheiben-Vorgeschichte gut geeignet.',
+    easier: 'Nur ein Bein bewegen, Arme bleiben oben.', harder: 'Bein tiefer und langsamer absenken.',
+    common: ['Hohlkreuz – der untere Rücken hebt ab.', 'Zu schnell, Luft anhalten.'],
+  },
+  {
+    id: 'mcgillcurlup', name: 'Curl-up (McGill)', icon: '🧘‍♂️', cat: 'kraft', pos: 'boden', special: 'road',
+    unit: 'wdh', base: [null, null, 6, 6, 8, 8, 10, 10],
+    steps: ['Auf den Rücken legen, ein Bein gebeugt, das andere gestreckt.', 'Hände flach unter den unteren Rücken – das hält die natürliche Krümmung.', 'Kopf und Schultern nur ein kleines Stück anheben, 8 Sekunden halten, ablegen.'],
+    tip: 'Bauchmuskeln trainieren, ohne die Lendenwirbelsäule zu beugen. Kein Crunch – nur ein kleines Anheben.',
+    easier: 'Kürzer halten (4 Sekunden).', harder: 'Ellbogen dabei leicht vom Boden lösen.',
+    common: ['Kinn zur Brust ziehen – der Kopf bleibt in Verlängerung.', 'Zu weit hochkommen.'],
+  },
+  {
+    id: 'seitstuetzknie', name: 'Seitstütz auf den Knien', icon: '📐', cat: 'kraft', pos: 'boden', perSide: true, special: 'road',
+    unit: 'sek', base: [null, null, 20, 20, 25, 30, 30, 40],
+    steps: ['Auf die Seite legen, Ellbogen unter der Schulter, Knie gebeugt.', 'Becken anheben, bis Knie, Hüfte und Schulter eine Linie bilden.', 'Halten, ruhig atmen, dann Seite wechseln.'],
+    tip: 'Stärkt die seitliche Rumpfmuskulatur, die den unteren Rücken beim Laufen stabilisiert.',
+    easier: 'Kürzer halten, öfter wiederholen.', harder: 'Beine gestreckt (voller Seitstütz).',
+    common: ['Hüfte sinkt nach hinten weg.', 'Schulter zieht zum Ohr.'],
+  },
+  {
+    id: 'pogo', name: 'Fußgelenk-Hüpfer', icon: '🦘', cat: 'ausdauer', pos: 'stehend', special: 'road', jump: true,
+    unit: 'sek', base: [null, null, null, null, null, 20, 25, 30],
+    steps: ['Aufrecht stehen, Knie locker.', 'Ganz kleine, schnelle Hüpfer nur aus den Fußgelenken – wie ein Springseil ohne Seil.', 'Leise landen, auf den Ballen bleiben.'],
+    tip: 'Bereitet Sehnen auf die federnde Belastung beim Laufen vor. Nur schmerzfrei – sonst sofort aufhören.',
+    easier: 'Statt hüpfen schnell auf die Zehen wippen.', harder: 'Etwas höher, bleib aber leise.',
+    common: ['Laut landen – das heißt, die Wade federt nicht.', 'Aus den Knien springen statt aus den Fußgelenken.'],
   },
 ];
 

@@ -1066,3 +1066,71 @@ input:focus, select:focus, textarea:focus { border-color: var(--text); box-shado
 /* Wochentage: erledigt ruhig gefüllt, heute mit Akzentring */
 .week span.on { background: var(--surface-3); color: var(--text); font-weight: 750; }
 :root[data-theme="light"] .week span.on { background: var(--text); color: var(--bg); }
+
+/* =====================================================================
+   v0.14.0 – Road to 5K
+   Signatur: Phasenleiste (fünf Etappen wie Bahnabschnitte) + Countdown als Startnummer.
+   ===================================================================== */
+.road-head {
+  display: grid; gap: var(--s3); width: 100%; text-align: left; cursor: pointer; color: inherit; font: inherit;
+  background: none; border: 0; padding: 0 0 var(--s2);
+}
+.phase-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.phase-strip i { height: 6px; border-radius: 1px; background: var(--surface-3); }
+.phase-strip i.past { background: var(--text); opacity: .55; }
+.phase-strip i.cur { background: var(--primary); }
+:root[data-theme="light"] .phase-strip i.cur { background: var(--text); box-shadow: inset 0 -2px 0 var(--acc); }
+.road-head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s4); }
+.road-phase { display: grid; gap: 2px; min-width: 0; }
+.road-phase-n { font-size: var(--t-sm); color: var(--muted); font-weight: 600; }
+.road-phase-name { font-stretch: var(--display-stretch); font-weight: 800; font-size: var(--t-xl); line-height: 1.05; }
+.road-count { display: flex; align-items: flex-end; gap: var(--s2); text-align: right; flex: none; }
+.road-count b {
+  font-stretch: var(--display-stretch); font-weight: 800; font-size: var(--t-3xl); line-height: .85;
+  font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.01em;
+}
+.road-count span { font-size: var(--t-xs); color: var(--muted); font-weight: 600; line-height: 1.25; max-width: 7.5rem; text-align: left; }
+.road-head:focus-visible { outline: 3px solid var(--text); outline-offset: 4px; border-radius: var(--r0); }
+
+/* Heutige Einheit */
+.road-reasons { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: 6px; }
+.road-reasons li { display: flex; gap: 8px; align-items: flex-start; font-size: var(--t-sm); font-weight: 550; color: var(--text); }
+.road-reasons svg.ico { color: var(--sky); width: 16px; height: 16px; margin-top: 2px; vertical-align: 0; }
+.road-today .session-foot { flex-wrap: wrap; }
+.road-today .session-foot .btn { order: -1; width: 100%; }
+.road-long-hint { margin: var(--s3) 0 0; padding-top: var(--s3); border-top: 1px solid var(--line); }
+.road-today.rest h2, .road-today.stop h2 { font-size: var(--t-2xl); margin: var(--s1) 0 var(--s2); }
+.road-today.stop { border-left: 3px solid var(--danger); }
+.road-today.rest { background: var(--sky-soft); }
+
+/* Woche */
+.road-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.rw-day {
+  display: grid; justify-items: center; gap: 2px; padding: 8px 2px 6px; border-radius: var(--r0);
+  background: var(--surface); border: var(--card-border); min-width: 0;
+}
+.rw-wd { font-size: var(--t-xs); color: var(--muted); font-weight: 600; }
+.rw-type { font-size: .7rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.rw-mark { height: 16px; display: grid; place-items: center; color: var(--primary-text); }
+.rw-mark svg.ico { width: 14px; height: 14px; stroke-width: 2.6; vertical-align: 0; }
+.rw-day.off .rw-type { color: var(--muted); font-weight: 600; }
+.rw-day.today { box-shadow: inset 0 0 0 2px var(--primary); }
+:root[data-theme="light"] .rw-day.today { box-shadow: inset 0 0 0 2px var(--text); }
+:root[data-theme="light"] .rw-mark { color: var(--text); }
+
+/* Phasen-Blatt */
+.phase-list { list-style: none; margin: var(--s3) 0 var(--s4); padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; counter-reset: ph; }
+.phase-list li { counter-increment: ph; border-top: 4px solid var(--surface-3); padding-top: 6px; display: grid; gap: 1px; min-width: 0; }
+.phase-list li::before { content: counter(ph); font-stretch: var(--display-stretch); font-weight: 800; font-size: var(--t-lg); line-height: 1; }
+.phase-list li b { font-size: .68rem; line-height: 1.15; font-weight: 700; overflow-wrap: anywhere; }
+.phase-list li span { font-size: .66rem; color: var(--muted); line-height: 1.15; }
+.phase-list li.past { border-top-color: var(--text); opacity: .65; }
+.phase-list li.cur { border-top-color: var(--primary); }
+:root[data-theme="light"] .phase-list li.cur { border-top-color: var(--text); }
+.criteria { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: 2px; }
+.criteria li { display: flex; align-items: center; gap: var(--s3); padding: 10px 0; border-bottom: 1px solid var(--line); }
+.criteria li:last-child { border-bottom: 0; }
+.crit-mark { width: 26px; height: 26px; flex: none; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; }
+.criteria li.met .crit-mark { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.crit-mark svg.ico { width: 15px; height: 15px; stroke-width: 3; vertical-align: 0; }
+.criteria .btn { flex: none; }

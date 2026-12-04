@@ -2,14 +2,16 @@
 
 /** Welche Übungen eine Körperregion spürbar belasten – bei Beschwerden dort werden sie heute ersetzt. */
 export const STRAIN = {
-  knie: ['wandsitzen', 'ausfallvorwaerts', 'kniebeugehalten', 'aufstehen', 'kniebeuge', 'ausfallschritt', 'treppe', 'stepjack', 'bergsteiger', 'seitschritt', 'marschstehend', 'einbeinstand', 'hampelmann', 'kniehebenlauf', 'burpee', 'sprungkniebeuge', 'skater', 'sprungausfall', 'hocksprung', 'bulgarisch', 'pistolstuhl', 'kh_goblet', 'joggen', 'band_seitgehen'],
+  knie: ['wandsitzen', 'ausfallvorwaerts', 'kniebeugehalten', 'aufstehen', 'kniebeuge', 'ausfallschritt', 'treppe', 'stepjack', 'bergsteiger', 'seitschritt', 'marschstehend', 'einbeinstand', 'hampelmann', 'kniehebenlauf', 'burpee', 'sprungkniebeuge', 'skater', 'sprungausfall', 'hocksprung', 'bulgarisch', 'pistolstuhl', 'kh_goblet', 'joggen', 'band_seitgehen', 'pogo'],
   huefte: ['ausfallvorwaerts', 'seitstuetz', 'seitbein', 'ausfallschritt', 'kniebeuge', 'bruecke', 'kniehebensitzend', 'marschstehend', 'stepjack', 'einbeinstand', 'treppe', 'skater', 'sprungausfall', 'bulgarisch', 'pistolstuhl', 'einbeinbruecke', 'hueftoeffner', 'kh_kreuzheben', 'kb_swing', 'einbeinkreuzheben', 'band_seitgehen', 'kniehebenhaengend'],
   ruecken: ['superman', 'bodenplank', 'bodenliegestuetz', 'seitstuetz', 'bruecke', 'vierfuessler', 'tischplank', 'kniebeuge', 'ausfallschritt', 'rumpfdrehung', 'bergsteiger', 'schattenboxen', 'burpee', 'kh_kreuzheben', 'kb_swing', 'kh_rudern', 'klappmesser', 'hollowhold', 'einbeinkreuzheben', 'bergsteigerboden', 'schultertippen'],
   schulter: ['bodenliegestuetz', 'bodenplank', 'seitstuetz', 'wandliegestuetz', 'tischliegestuetz', 'tischplank', 'schulterkreisen', 'boxensitzend', 'schattenboxen', 'stepjack', 'brustdehnung', 'bergsteiger', 'diamantliegestuetz', 'pikeliegestuetz', 'archerliegestuetz', 'stuhldips', 'schultertippen', 'burpee', 'bergsteigerboden', 'kh_druecken', 'haengen', 'negativklimmzug', 'klimmzug', 'kniehebenhaengend', 'band_pullapart', 'armschwung'],
+  // ab v0.14.0: Wade (frühere Wadenverletzung, Road to 5K)
+  wade: ['fersenheben', 'wadenhalten', 'wadeneinbein', 'wadenexzentrisch', 'soleussitzend', 'pogo', 'joggen', 'treppe', 'stepjack', 'hampelmann', 'kniehebenlauf', 'burpee', 'sprungkniebeuge', 'skater', 'sprungausfall', 'hocksprung', 'einbeinstand', 'marschstehend'],
   handgelenk: ['bodenliegestuetz', 'wandliegestuetz', 'tischliegestuetz', 'tischplank', 'vierfuessler', 'bergsteiger', 'diamantliegestuetz', 'pikeliegestuetz', 'archerliegestuetz', 'schultertippen', 'burpee', 'bergsteigerboden', 'stuhldips'],
 };
 
-export const PAIN_LABELS = { knie: 'Knie', huefte: 'Hüfte', ruecken: 'Rücken', schulter: 'Schulter', handgelenk: 'Handgelenk' };
+export const PAIN_LABELS = { knie: 'Knie', huefte: 'Hüfte', ruecken: 'Rücken', schulter: 'Schulter', handgelenk: 'Handgelenk', wade: 'Wade' };
 
 /**
  * Fokus für Wunsch-Workouts. Entweder feste Übungsliste (ids) oder Bereiche (cats).

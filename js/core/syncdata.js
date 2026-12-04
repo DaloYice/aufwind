@@ -103,6 +103,11 @@ export function mergeProfile(x, y) {
     p.program.done = [...(p.program.done || []), ...(older.program.done || [])].filter((d, i, arr) => arr.indexOf(d) === i).sort();
   }
   p.logs = mergeLogs(newer.logs, older.logs, p.removedAt);
+  // Road to 5K: Einstellungen vom neueren Stand, Tests und Phasenverlauf vereinigt
+  if (newer.road && older.road) {
+    p.road.tests = unionBy(newer.road.tests, older.road.tests, (t) => t.id);
+    p.road.phaseHistory = unionBy(newer.road.phaseHistory, older.road.phaseHistory, (h) => `${h.date}|${h.phase}`).sort((a, b) => a.date.localeCompare(b.date));
+  } else if (!newer.road && older.road) p.road = older.road;
   return p;
 }
 
