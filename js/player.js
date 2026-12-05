@@ -22,6 +22,12 @@ function beep(freq = 880, ms = 150) {
   } catch { /* kein Audio */ }
 }
 
+/** Ansage-Text: auf der Rolle mit Wattbereich und Trittfrequenz, sonst nur der erste Teil des Hinweises. */
+function spokenLabel(ex, label) {
+  if (ex.id !== 'rolle') return label.split(/ – | · /)[0];
+  return label.replace(/ · /g, ', ').replace(/(\d+)–(\d+) W/, '$1 bis $2 Watt').replace('U/min', 'Umdrehungen').replace(/(\d+)–(\d+)/g, '$1 bis $2').replace('/10', ' von 10');
+}
+
 function say(text, enabled) {
   if (!enabled || !('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
@@ -240,7 +246,7 @@ export function runPlayer(challenge, settings, onDone, { allowPartial = false, h
     const ex = exOf(step);
     actual = step.amount;
     render();
-    say(`${ex.name}${step.label ? `, ${step.label.split(' – ')[0]}` : ''}. ${fmtAmount(ex, step.amount).replace('Sek', 'Sekunden').replace('Min', 'Minuten').replace('×', ' mal')}`, settings.speech);
+    say(`${ex.name}${step.label ? `, ${spokenLabel(ex, step.label)}` : ''}. ${fmtAmount(ex, step.amount).replace('Sek', 'Sekunden').replace('Min', 'Minuten').replace('×', ' mal')}`, settings.speech);
     if (ex.unit === 'sek') startTimer(step.amount);
   }
 

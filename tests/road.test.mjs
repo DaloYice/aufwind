@@ -212,3 +212,73 @@ test('Abgleich: Belastungstests und Phasenverlauf beider Geräte bleiben erhalte
   assert.equal(m.road.tests.length, 2);
   assert.equal(m.road.phaseHistory.length, 2);
 });
+
+// ---------- v0.15.0: echtes Training statt Stuhlgymnastik ----------
+const athlete = (o = {}) => ({ ...mk(o), equipment: ['kurzhantel', 'band'] });
+const CHAIR = ['aufstehen', 'marschsitzend', 'kniehebensitzend', 'beinstrecken', 'boxensitzend', 'wandliegestuetz', 'soleussitzend', 'fussgelenke'];
+
+test('Road-Einheiten enthalten keine Sitz- und Stuhlübungen', () => {
+  for (const p of [athlete(), mk()]) {
+    for (let ph = 1; ph <= 5; ph++) {
+      p.road.phase = ph;
+      for (const d of days(START, 28)) {
+        for (const s of R.sessionFor(p, d).steps) {
+          assert.ok(!CHAIR.includes(s.id), `Phase ${ph}, ${d}: ${s.id}`);
+          if (!['rolle', 'bauchatmung'].includes(s.id)) assert.notEqual(byId[s.id].pos, 'sitzend', `Phase ${ph}, ${d}: ${s.id} im Sitzen`);
+        }
+      }
+    }
+  }
+});
+
+test('Kraftzirkel: 13–15 Minuten, mehrere Runden, je ein Bewegungsmuster, Hantel und Band werden genutzt', () => {
+  const p = athlete();
+  const used = new Set();
+  for (const d of days(START, 28).filter((d) => R.plannedType(p, d) === 'kraft')) {
+    const s = R.sessionFor(p, d);
+    assert.ok(s.durationSec >= 12 * 60 && s.durationSec <= R.MAX_SEC, `${d}: ${s.durationSec}`);
+    assert.ok(s.rounds >= 2, `${d}: ${s.rounds} Runden`);
+    s.steps.forEach((x) => used.add(x.id));
+  }
+  assert.ok([...used].some((id) => byId[id].equip?.includes('kurzhantel')), 'keine Hantelübung');
+  assert.ok([...used].some((id) => byId[id].equip?.includes('band')), 'keine Bandübung');
+  // ohne Geräte: nur Körpergewicht
+  const q = mk();
+  for (const d of days(START, 14).filter((d) => R.plannedType(q, d) === 'kraft')) {
+    for (const x of R.sessionFor(q, d).steps) assert.ok(!byId[x.id].equip, `${d}: ${x.id} braucht Gerät`);
+  }
+});
+
+test('Rolle: strukturierte Intervalle, genau 15 Minuten, Watt aus FTP, sonst Anstrengung 1–10', () => {
+  const withFtp = athlete({ ftp: 250 });
+  const noFtp = athlete();
+  const d = '2026-12-07'; // Montag = Rolle in Phase 1
+  assert.equal(R.plannedType(withFtp, d), 'rad');
+  const a = R.sessionFor(withFtp, d);
+  assert.equal(a.durationSec, R.MAX_SEC);
+  assert.match(a.title, /^Rolle: /);
+  const labels = a.steps.filter((x) => x.id === 'rolle').map((x) => x.label);
+  assert.ok(labels.length >= 4, 'zu wenig Abschnitte');
+  assert.ok(labels.every((l) => /\d+–\d+ W/.test(l)), labels.join(' | '));
+  const b = R.sessionFor(noFtp, d);
+  assert.ok(b.steps.filter((x) => x.id === 'rolle').every((x) => /Anstrengung \d/.test(x.label)));
+  // Abwechslung über die Wochen
+  const names = new Set(days(START, 42).filter((x) => R.plannedType(withFtp, x) === 'rad').map((x) => R.sessionFor(withFtp, x).title));
+  assert.ok(names.size >= 2, [...names].join(', '));
+});
+
+test('Phase 1 enthält höchstens Tempo/Sweet Spot – harte VO2-Intervalle erst ab Phase 2', () => {
+  const p = athlete({ ftp: 250 });
+  for (const d of days(START, 42).filter((x) => R.plannedType(p, x) === 'rad')) {
+    const max = Math.max(...R.sessionFor(p, d).steps.filter((x) => x.id === 'rolle').map((x) => Number(x.label.match(/(\d+)–\d+ W/)[1])));
+    assert.ok(max <= 0.95 * 250, `${d}: ${max} W`);
+  }
+});
+
+test('Wochenmuster: Rolle und Kraft wechseln sich ab', () => {
+  for (const ph of [R.PHASES[0], R.PHASES[1]]) {
+    const n = (t) => ph.week.filter((x) => x === t).length;
+    assert.ok(n('rad') >= 2 && n('kraft') >= 2, `Phase ${ph.n}`);
+    for (let i = 0; i < 6; i++) assert.ok(!(ph.week[i] === 'kraft' && ph.week[i + 1] === 'kraft'), `Phase ${ph.n}: Kraft an zwei Tagen hintereinander`);
+  }
+});

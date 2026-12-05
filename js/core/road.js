@@ -6,6 +6,7 @@
 //  • Sicherheitsregeln gehen vor: Beschwerden → schonen oder ersetzen; akut/zunehmend → keine Belastung, Abklärung.
 //  • Die App stellt keine Diagnosen und gibt keine medizinische Trainingsfreigabe.
 import { summarize, exerciseSeconds, hashString, rng } from './challenges.js';
+import { byId } from '../data/exercises.js';
 import { STRAIN, PAIN_LABELS } from '../data/focus.js';
 import { checkinOf } from './checkin.js';
 import { addDays, diffDays, fromKey } from './dates.js';
@@ -19,11 +20,11 @@ export const KEY_REGIONS = ['ruecken', 'wade'];
 
 /** Tagesarten. kind: grobe Gruppe für Statistik und Regeln. */
 export const TYPES = {
-  rad: { title: 'Rollentrainer', icon: '🚴', kind: 'ausdauer', desc: 'Gelenkschonende Ausdauer auf der Rolle.' },
+  rad: { title: 'Rollentrainer', icon: '🚴', kind: 'ausdauer', desc: 'Intervalle auf der Rolle – hart für Herz und Lunge, schonend für Wade und Rücken.' },
   gehen: { title: 'Gehen', icon: '🚶', kind: 'ausdauer', desc: 'Gleichmäßig gehen im Sprechtempo.' },
   zuegig: { title: 'Zügig gehen', icon: '🚶‍♂️', kind: 'ausdauer', desc: 'Zügiges Gehen als Vorbereitung auf das Laufen.' },
   lauf: { title: 'Geh-Lauf', icon: '🏃', kind: 'lauf', desc: 'Laufabschnitte im Wechsel mit Gehpausen.' },
-  kraft: { title: 'Kraft & Stabilität', icon: '💪', kind: 'kraft', desc: 'Waden, Gesäß, Beine und Rumpf – rückenfreundlich.' },
+  kraft: { title: 'Kraftzirkel', icon: '💪', kind: 'kraft', desc: 'Beine, Hüfte, Drücken, Ziehen, Rumpf und Wade – rückenfreundlich.' },
   mobil: { title: 'Mobilität', icon: '🌀', kind: 'regen', desc: 'Gelenke bewegen, Muskeln lösen.' },
   regen: { title: 'Aktive Regeneration', icon: '🌿', kind: 'regen', desc: 'Locker gehen, dehnen, atmen.' },
   ruhe: { title: 'Ruhetag', icon: '🛌', kind: 'ruhe', desc: 'Erholung gehört zum Plan. Ein Spaziergang ist erlaubt, Pflicht ist nichts.' },
@@ -35,20 +36,20 @@ export const PHASES = [
   {
     n: 1, name: 'Foundation', de: 'Fundament',
     goal: 'Regelmäßig bewegen, die Gewichtsabnahme unterstützen, Rücken und Waden schonend an Belastung gewöhnen.',
-    focus: ['Gelenkschonende Ausdauer auf Rolle und zu Fuß', 'Mobilität', 'Leichte Ganzkörper-Kraft', 'Noch kein Laufen, keine Sprünge'],
-    week: ['rad', 'kraft', 'gehen', 'regen', 'rad', 'kraft', 'ruhe'],
+    focus: ['Rolle dreimal pro Woche: Intervalle, Tempo und Sweet Spot', 'Kraftzirkel mit Hantel, Band und Körpergewicht', 'Rücken stabil statt rund – kein Crunch, kein Rumpfbeugen unter Last', 'Noch kein Laufen, keine Sprünge (Wade und Gewicht)'],
+    week: ['rad', 'kraft', 'rad', 'kraft', 'regen', 'rad', 'ruhe'],
   },
   {
     n: 2, name: 'Strength & Stability', de: 'Kraft & Stabilität',
     goal: 'Waden, Gesäß, Beine und Rumpf so stärken, dass sie später das Laufen tragen.',
-    focus: ['Waden stufenweise aufbauen', 'Gesäß und Beine', 'Rumpf nach dem McGill-Prinzip', 'Gleichgewicht und Fußgelenke'],
-    week: ['kraft', 'rad', 'kraft', 'regen', 'gehen', 'kraft', 'ruhe'],
+    focus: ['Kraftzirkel dreimal pro Woche: Beine, Hüfte, Drücken, Ziehen, Rumpf', 'Waden stufenweise bis einbeinig aufbauen', 'Rolle mit Schwellen-, 30/30- und Sprint-Intervallen', 'Rumpf nach McGill: Seitstütz, Pallof, Koffer tragen'],
+    week: ['kraft', 'rad', 'kraft', 'regen', 'rad', 'kraft', 'ruhe'],
   },
   {
     n: 3, name: 'Transition', de: 'Übergang',
     goal: 'Zügig gehen, die Ausdauer steigern und Sehnen auf die federnde Laufbelastung vorbereiten.',
     focus: ['Zügiges Gehen', 'Aerobe Ausdauer', 'Langsames Absenken für Wade und Achillessehne', 'Belastbarkeit prüfen'],
-    week: ['zuegig', 'kraft', 'zuegig', 'regen', 'kraft', 'zuegig', 'ruhe'],
+    week: ['rad', 'kraft', 'zuegig', 'regen', 'kraft', 'zuegig', 'ruhe'],
   },
   {
     n: 4, name: 'Running', de: 'Laufen',
@@ -84,11 +85,11 @@ export const REQUIREMENTS = {
 // ---------- Profil-Daten ----------
 
 /** Neuer Road-Stand (wird im Profil unter p.road gespeichert). */
-export function newRoad({ date, raceDate = DEFAULT_RACE, raceName = '5-km-Staffellauf', phase = 1, rolle = true, back = false, calf = false, notes = '', targetWeight = null } = {}) {
+export function newRoad({ date, raceDate = DEFAULT_RACE, raceName = '5-km-Staffellauf', phase = 1, rolle = true, smart = true, ftp = null, back = false, calf = false, notes = '', targetWeight = null } = {}) {
   return {
     active: true, startedAt: date, raceDate, raceName,
     phase, phaseSince: date, phaseHistory: [{ date, phase, reason: phase === 1 ? 'Start' : 'Start in späterer Phase (selbst gewählt)' }],
-    gear: { rolle: !!rolle }, conditions: { back: !!back, calf: !!calf, notes },
+    gear: { rolle: !!rolle, smart: !!smart, ftp: ftp || null }, conditions: { back: !!back, calf: !!calf, notes },
     targetWeight, tests: [], updatedAt: date,
   };
 }
@@ -174,47 +175,109 @@ export function safety(p, date, planned = plannedType(p, date)) {
 
 const st = (id, amount, label) => ({ id, amount, ...(label ? { label } : {}) });
 
-/** Mengen der Kraftübungen je Phase 1–5. */
-const AMOUNT = {
-  aufstehen: [8, 10, 12, 12, 12], wandliegestuetz: [8, 10, 12, 12, 12], fersenheben: [10, 15, 20, 20, 20],
-  vierfuessler: [5, 6, 8, 8, 8], bruecke: [8, 10, 12, 12, 12], wadenhalten: [20, 30, 40, 40, 40],
-  wadeneinbein: [5, 8, 12, 15, 15], wadenexzentrisch: [5, 6, 8, 10, 10], soleussitzend: [12, 15, 20, 20, 20],
-  deadbug: [4, 6, 8, 8, 8], mcgillcurlup: [4, 5, 6, 6, 6], seitstuetzknie: [15, 20, 25, 30, 30],
-  einbeinstand: [20, 30, 30, 30, 30], ausfallschritt: [5, 6, 8, 10, 10], einbeinbruecke: [5, 6, 8, 10, 10],
-  einbeinkreuzheben: [5, 6, 6, 8, 8], pogo: [10, 15, 20, 20, 25],
-};
-
-/** Übungsgruppen je Phase: aus jeder Gruppe kommt eine Übung (Wade, Beine/Gesäß, Rumpf, Gleichgewicht/Extra). */
-const KRAFT = {
-  1: [['fersenheben', 'wadenhalten'], ['aufstehen', 'bruecke'], ['vierfuessler', 'wandliegestuetz'], ['wandliegestuetz', 'einbeinstand']],
-  2: [['wadenhalten', 'wadeneinbein', 'soleussitzend'], ['aufstehen', 'bruecke'], ['deadbug', 'mcgillcurlup', 'seitstuetzknie', 'vierfuessler'], ['einbeinstand', 'seitstuetzknie']],
-  3: [['wadeneinbein', 'wadenexzentrisch', 'soleussitzend'], ['ausfallschritt', 'aufstehen', 'einbeinbruecke'], ['deadbug', 'seitstuetzknie', 'mcgillcurlup'], ['einbeinstand', 'einbeinkreuzheben']],
-  4: [['wadeneinbein', 'wadenexzentrisch'], ['ausfallschritt', 'einbeinbruecke'], ['seitstuetzknie', 'deadbug', 'vierfuessler'], ['soleussitzend', 'einbeinkreuzheben']],
-  5: [['wadeneinbein', 'wadenexzentrisch'], ['ausfallschritt', 'einbeinbruecke'], ['seitstuetzknie', 'deadbug'], ['soleussitzend', 'einbeinkreuzheben']],
-};
 /** Wechsel aus Gehen und Laufen in Phase 4, Woche für Woche: [Laufen s, Gehen s, Wiederholungen]. */
 export const WALK_RUN = [[60, 120, 3], [60, 90, 4], [90, 90, 3], [120, 90, 3], [180, 90, 2], [240, 60, 2], [300, 60, 2], [420, 0, 1], [540, 0, 1]];
 
-const COOL = () => [st('waden', 30, 'Waden dehnen'), st('bauchatmung', 60, 'Durchatmen')];
+/**
+ * Wiederholungen bzw. Sekunden je Phase 1–5 (perSide-Übungen: je Seite).
+ * Ausgangspunkt: belastbarer Erwachsener mit Sportvergangenheit – fordernd, aber rücken- und wadenschonend.
+ */
+const AMOUNT = {
+  kh_goblet: [10, 12, 12, 12, 12], kniebeuge: [12, 15, 15, 15, 15], ausfallschritt: [8, 10, 10, 10, 10], stepup: [8, 10, 10, 12, 12],
+  bulgarisch: [6, 8, 8, 10, 10],
+  tischliegestuetz: [10, 12, 12, 12, 12], bodenliegestuetz: [6, 8, 10, 10, 12], kh_druecken: [8, 10, 10, 10, 10],
+  bruecke: [12, 15, 15, 15, 15], kh_kreuzheben: [10, 10, 12, 12, 12], einbeinbruecke: [8, 10, 10, 10, 10], einbeinkreuzheben: [6, 8, 8, 8, 8],
+  band_rudern: [12, 15, 15, 15, 15], kh_rudern: [10, 10, 12, 12, 12], band_pullapart: [15, 15, 20, 20, 20],
+  bodenplank: [30, 40, 45, 45, 45], seitstuetz: [20, 25, 30, 30, 30], deadbug: [6, 8, 8, 8, 8], vierfuessler: [6, 8, 8, 8, 8],
+  mcgillcurlup: [5, 6, 6, 6, 6], band_pallof: [10, 10, 12, 12, 12], koffertragen: [30, 40, 45, 45, 45],
+  fersenheben: [15, 20, 20, 20, 20], wadenhalten: [30, 40, 40, 40, 40], wadeneinbein: [8, 10, 12, 15, 15], wadenexzentrisch: [6, 8, 10, 10, 10],
+  pogo: [10, 15, 20, 20, 25],
+};
+
+/**
+ * Kraftzirkel: je Bewegungsmuster eine Übung (die erste passende aus dem Pool, Abwechslung über das Datum).
+ * Rücken (L4/L5): stabil halten statt beugen – kein Crunch, kein Rumpfbeugen unter Last, Kreuzheben nur mit geradem Rücken.
+ * Wade: vom beidbeinigen Fersenheben bis zum langsamen einbeinigen Absenken.
+ */
+const KRAFT = {
+  1: { beine: ['kh_goblet', 'kniebeuge'], druck: ['tischliegestuetz', 'bodenliegestuetz'], huefte: ['bruecke'], zug: ['band_rudern', 'kh_rudern'],
+    rumpf: ['bodenplank', 'seitstuetz', 'deadbug', 'vierfuessler', 'mcgillcurlup'], wade: ['fersenheben', 'wadenhalten'] },
+  2: { beine: ['kh_goblet', 'ausfallschritt', 'stepup'], druck: ['bodenliegestuetz', 'kh_druecken'], huefte: ['kh_kreuzheben', 'einbeinbruecke', 'bruecke'],
+    zug: ['kh_rudern', 'band_rudern', 'band_pullapart'], rumpf: ['seitstuetz', 'band_pallof', 'koffertragen', 'deadbug', 'bodenplank'], wade: ['wadeneinbein', 'wadenhalten'] },
+  3: { beine: ['bulgarisch', 'ausfallschritt', 'stepup', 'kh_goblet'], druck: ['bodenliegestuetz', 'kh_druecken'], huefte: ['einbeinkreuzheben', 'kh_kreuzheben', 'einbeinbruecke'],
+    zug: ['kh_rudern', 'band_rudern'], rumpf: ['seitstuetz', 'band_pallof', 'koffertragen', 'deadbug'], wade: ['wadenexzentrisch', 'wadeneinbein'] },
+};
+KRAFT[4] = KRAFT[3];
+KRAFT[5] = KRAFT[3];
+
+/** Hinweise für Übungen mit Gerät (stehen im Training unter dem Namen). */
+const GEAR_LABEL = {
+  kh_goblet: 'Hantel senkrecht vor der Brust', kh_kreuzheben: 'Hantel mit beiden Händen – Rücken bleibt gerade',
+  kh_rudern: 'Hand auf Stuhl abstützen, Rücken gerade', kh_druecken: 'einarmig, Bauch fest – kein Hohlkreuz',
+  koffertragen: 'Hantel in einer Hand, aufrecht auf der Stelle gehen', band_pallof: 'Band seitlich befestigen, nicht mitdrehen',
+};
+const HANTEL_EXTRA = {
+  bruecke: 'Hantel quer aufs Becken legen', ausfallschritt: 'Hantel vor der Brust', stepup: 'Hantel vor der Brust',
+  bulgarisch: 'Hantel vor der Brust', einbeinkreuzheben: 'Hantel in der Hand gegenüber dem Standbein', wadeneinbein: 'Hantel auf der Seite des Standbeins',
+};
+
+/** Ein-/Ausrollen und Workouts auf der Rolle. Zonen in % der FTP; ohne FTP gilt das Anstrengungsgefühl 1–10. */
+const RPE = (pct) => (pct < 56 ? '2–3' : pct < 76 ? '4' : pct < 88 ? '5–6' : pct < 95 ? '6–7' : pct < 106 ? '7–8' : pct < 121 ? '8–9' : '9–10');
+const ZONE = (lo) => (lo < 56 ? 'locker' : lo < 76 ? 'Grundlage' : lo < 88 ? 'Tempo' : lo < 95 ? 'Sweet Spot' : lo < 106 ? 'Schwelle' : lo < 121 ? 'VO2max' : 'Sprint');
+
+/** [Sekunden, %FTP von, %FTP bis, Trittfrequenz/Hinweis] */
+const RAD = {
+  kadenz: { name: 'Trittfrequenz-Drills', from: 1, main: [].concat(...Array(5).fill([[60, 70, 75, 'schnell treten, 100–110 U/min'], [60, 60, 68, 'ruhig, 85 U/min']])) },
+  tempo: { name: 'Tempo 3 × 2½ Min', from: 1, main: [].concat(...Array(3).fill([[150, 80, 87, '85–95 U/min'], [50, 55, 60, 'locker']])) },
+  sweetspot: { name: 'Sweet Spot 2 × 4 Min', from: 1, week: 2, main: [[240, 88, 93, '85–95 U/min'], [60, 55, 60, 'locker'], [240, 88, 93, '85–95 U/min'], [60, 55, 60, 'locker']] },
+  schwelle: { name: 'Schwelle 3 × 2 Min', from: 2, main: [].concat(...Array(3).fill([[120, 95, 100, '90 U/min'], [80, 55, 60, 'locker']])) },
+  vo2: { name: '30/30 – 10 ×', from: 2, main: [].concat(...Array(10).fill([[30, 110, 120, 'hart, 95–105 U/min'], [30, 50, 55, 'locker']])) },
+  sprints: { name: 'Kurze Sprints 6 ×', from: 2, main: [[120, 65, 72, '90 U/min'], ...[].concat(...Array(6).fill([[15, 150, 170, 'Sprint im Sattel'], [65, 50, 55, 'locker']]))] },
+  ueberunter: { name: 'Über/Unter 2 ×', from: 3, main: [...[].concat(...Array(2).fill([[120, 92, 95, '90 U/min'], [60, 103, 108, 'drüber'], [60, 55, 60, 'locker']])), [120, 70, 75, 'Grundlage']] },
+};
+const RAD_IDS = Object.keys(RAD);
+
+function radStep(p, [sec, lo, hi, cue]) {
+  const ftp = Number(p.road.gear?.ftp) || 0;
+  const smart = p.road.gear?.smart !== false;
+  const load = ftp && smart ? `${Math.round((lo * ftp) / 500) * 5}–${Math.round((hi * ftp) / 500) * 5} W` : `Anstrengung ${RPE(lo)}/10`;
+  return st('rolle', sec, [ZONE(lo), load, cue !== ZONE(lo) ? cue : ''].filter(Boolean).join(' · '));
+}
+
+/** Kurzbeschreibung der Rollen-Einheit für die Heute-Karte. */
+function radInfo(p, name, main) {
+  const ftp = Number(p.road.gear?.ftp) || 0;
+  const peak = main.reduce((m, x) => (x[1] > m[1] ? x : m), main[0]);
+  return `3 Min einrollen · Hauptteil bis ${ZONE(peak[1])} ${ftp ? `${Math.round((peak[1] * ftp) / 500) * 5}–${Math.round((peak[2] * ftp) / 500) * 5} W` : `(Anstrengung ${RPE(peak[1])}/10)`} · ausrollen${ftp ? '' : ' · mit FTP im Profil gibt es Wattvorgaben'}`;
+}
+
+const COOL = () => [st('waden', 30, 'Waden dehnen'), st('bauchatmung', 30, 'Durchatmen')];
+/** Kurzes Beweglichkeitsprogramm für Regenerationstage (Hüfte, Brustwirbelsäule, Waden – rückenfreundlich). */
+const MOBILITY = () => [st('hueftoeffner', 30), st('vierfuessler', 6, 'langsam, Rücken bleibt flach'), st('brustdehnung', 30), st('waden', 30), st('bauchatmung', 60, 'ruhig atmen')];
 
 function build(type, p, date, { long = false, avoid = new Set(), lowEnergy = false } = {}) {
   const ph = p.road.phase;
   const w = weekInPhase(p, date);
-  const max = long ? LONG_SEC : MAX_SEC;
   const f = lowEnergy ? 0.8 : 1;
   const sec = (s) => Math.max(30, Math.round((s * f) / 15) * 15);
+  const rand = rng(hashString(`${p.id}|road|${date}`));
+  const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+  const equip = new Set(p.equipment || []);
 
   if (type === 'rad') {
-    const warm = [st('rolle', 120, 'locker einrollen')];
-    let main;
-    if (long) main = [st('rolle', sec(ph <= 1 ? 1500 : 1680), 'gleichmäßig im Sprechtempo')];
-    else if (ph <= 1) main = [st('rolle', sec(Math.min(600, 420 + w * 60)), 'gleichmäßig im Sprechtempo')];
-    else {
-      main = [];
-      const reps = lowEnergy ? 2 : 3;
-      for (let i = 0; i < reps; i++) main.push(st('rolle', 120, 'zügig – kurze Sätze gehen noch'), st('rolle', 60, 'locker'));
+    const warm = [radStep(p, [90, 50, 60, 'einrollen']), radStep(p, [90, 65, 75, 'steigern'])];
+    const cool = [radStep(p, [60, 45, 55, 'ausrollen']), st('waden', 30, 'Waden dehnen')];
+    if (long) {
+      const main = [[sec(ph <= 1 ? 1380 : 1500), 65, 75, 'Sprechtempo, 85–95 U/min']];
+      return { warm, main: main.map((x) => radStep(p, x)), cool, rest: 0, name: 'Rolle lang: Grundlage', info: radInfo(p, 'Grundlage', main) };
     }
-    return { warm, main, cool: [st('rolle', 90, 'ausrollen'), ...COOL()], rest: 0 };
+    if (lowEnergy) {
+      const main = [[570, 60, 70, 'gleichmäßig, 85–95 U/min']];
+      return { warm, main: main.map((x) => radStep(p, x)), cool, rest: 0, name: 'Rolle: Grundlage', info: radInfo(p, 'Grundlage locker', main) };
+    }
+    const pool = RAD_IDS.filter((id) => RAD[id].from <= ph && (!RAD[id].week || ph > 1 || w >= RAD[id].week));
+    const wo = RAD[pick(pool)];
+    return { warm, main: wo.main.map((x) => radStep(p, x)), cool, rest: 0, name: `Rolle: ${wo.name}`, info: radInfo(p, wo.name, wo.main) };
   }
   if (type === 'gehen') {
     const main = [st('gehen', long ? sec(1500) : sec(Math.min(720, 540 + w * 60)), 'gleichmäßig im Sprechtempo')];
@@ -248,23 +311,47 @@ function build(type, p, date, { long = false, avoid = new Set(), lowEnergy = fal
     return { warm, main, cool, rest: 0 };
   }
   if (type === 'kraft') {
-    const rand = rng(hashString(`${p.id}|road|${date}`));
+    const usable = (id) => !avoid.has(id) && (!byId[id].equip || byId[id].equip.some((e) => equip.has(e)));
     const ids = [];
-    for (const group of KRAFT[ph]) {
-      const pool = group.filter((id) => !avoid.has(id) && !ids.includes(id) && (id !== 'pogo' || ph >= 4));
-      if (pool.length) ids.push(pool[Math.floor(rand() * pool.length)]);
+    let finisher = null;
+    for (const [slot, pool0] of Object.entries(KRAFT[ph])) {
+      // Phase 1: erst zwei Wochen erhöhte Liegestütze, dann am Boden
+      const pool = ph === 1 && slot === 'druck' ? [w < 2 ? 'tischliegestuetz' : 'bodenliegestuetz'] : pool0;
+      const ok = pool.filter(usable);
+      if (slot === 'wade') { finisher = ok.length ? pick(ok) : null; continue; }
+      // Mit Hantel lieber die Hantel-Variante, sonst Abwechslung
+      const withGear = ok.filter((id) => byId[id].equip);
+      const choice = withGear.length && rand() < 0.65 ? pick(withGear) : ok.length ? pick(ok) : null;
+      if (choice) ids.push(choice);
     }
-    if (ph >= 4 && w >= 2 && !avoid.has('pogo')) ids.push('pogo');
-    const rounds = lowEnergy || (ph === 1 && w < 2) ? 1 : 2;
-    const main = [];
-    for (let r = 1; r <= rounds; r++) for (const id of ids) main.push({ ...st(id, AMOUNT[id][ph - 1]), round: r });
-    const warm = [st('marschsitzend', 60, 'warm werden'), st('fussgelenke', 20, 'Fußgelenke lockern')];
-    return { warm, main, cool: COOL(), rest: 20 };
+    const label = (id) => GEAR_LABEL[id] || (equip.has('kurzhantel') && HANTEL_EXTRA[id]) || undefined;
+    let g = f; // Mengenfaktor: wird kleiner, falls zwei Runden sonst nicht in 15 Minuten passen
+    const amt = (id) => Math.max(byId[id].unit === 'sek' ? 15 : 4, Math.round(AMOUNT[id][ph - 1] * g));
+    const roundOf = (r) => ids.map((id) => ({ ...st(id, amt(id), label(id)), round: r }));
+    const warm = [
+      equip.has('band') ? st('band_pullapart', 12, 'Schultern aufwärmen') : st('armschwung', 30, 'locker aufwärmen'),
+      st('hueftoeffner', 20, 'Hüfte öffnen'), st('kniebeuge', 8, 'ohne Gewicht, ruhig'),
+    ].filter((x) => !avoid.has(x.id));
+    const cool = [st('waden', 30, 'Waden dehnen'), st('brustdehnung', 30, 'Brust dehnen')];
+    // Wade (und ab Phase 4 Fußgelenk-Hüpfer) als Abschluss nach dem Zirkel
+    const fin = [finisher, ph >= 4 && w >= 2 && usable('pogo') ? 'pogo' : null].filter(Boolean)
+      .flatMap((id) => [1, 2].map((set) => ({ ...st(id, amt(id), set === 1 ? 'Abschluss – Satz 1' : 'Abschluss – Satz 2') })));
+    const REST = 12;
+    const mainOf = (n) => [...Array.from({ length: n }, (_, i) => roundOf(i + 1)).flat(), ...fin];
+    let rounds = lowEnergy ? 2 : 3;
+    const fits = (n) => total([...warm, ...mainOf(n), ...cool], REST) <= MAX_SEC;
+    while (rounds > 2 && !fits(rounds)) rounds--;
+    while (!fits(rounds) && g > 0.5) g -= 0.1;
+    const names = ids.map((id) => byId[id].name).join(' · ');
+    return { warm, main: mainOf(rounds), cool, rest: REST, name: `Kraftzirkel · ${rounds} Runden`, info: `${names}${fin.length ? ` · danach ${[...new Set(fin.map((x) => byId[x.id].name))].join(' und ')}` : ''}` };
   }
-  // regen / mobil: locker, kein Gelenk unter Druck
-  const mob = [st('fussgelenke', 30), st('schulterkreisen', 30), st('brustdehnung', 30), st('waden', 30), st('kinnzurueck', 8), st('bauchatmung', 90, 'ruhig atmen')];
+  // Regeneration: locker auf der Rolle (oder gehen) und Beweglichkeit
+  const mob = MOBILITY();
   if (type === 'mobil') return { warm: [], main: mob, cool: [], rest: 10 };
-  return { warm: [st('langsamgehen', 300, 'locker gehen')], main: mob.filter((x) => x.id !== 'kinnzurueck'), cool: [], rest: 10 };
+  if (p.road.gear?.rolle) {
+    return { warm: [radStep(p, [sec(540), 45, 55, 'ganz locker, Beine ausschütteln'])], main: mob, cool: [], rest: 10, name: 'Regeneration: Rolle locker + Beweglichkeit', info: '9 Min ganz locker rollen, dann Hüfte, Brustwirbelsäule und Waden' };
+  }
+  return { warm: [st('langsamgehen', 300, 'locker gehen')], main: mob, cool: [], rest: 10 };
 }
 
 const total = (steps, rest) => steps.reduce((t, x) => t + exerciseSeconds(x), 0) + rest * Math.max(0, steps.length - 1);
@@ -301,9 +388,9 @@ export function sessionFor(p, date, { long = false } = {}) {
   parts.main = parts.main.filter((x) => !safe.avoid.has(x.id));
   if (!parts.main.length) parts.main = build('regen', p, date).main;
   const steps = fitSteps(parts, allowLong ? LONG_SEC : MAX_SEC);
-  const title = allowLong ? `${TYPES[type].title} (lang)` : TYPES[type].title;
+  const title = parts.name || (allowLong ? `${TYPES[type].title} (lang)` : TYPES[type].title);
   const rounds = Math.max(1, ...steps.map((s) => s.round || 1));
-  return { ...base, long: allowLong, ...summarize(ROAD_SLOT, title, TYPES[type].icon, steps, parts.rest, rounds), type, planned };
+  return { ...base, long: allowLong, info: parts.info || '', ...summarize(ROAD_SLOT, title, TYPES[type].icon, steps, parts.rest, rounds), type, planned };
 }
 
 /** Lohnt sich ein Hinweis auf längere Einheiten? (5 km dauern zu Beginn eher 35–45 Minuten.) */

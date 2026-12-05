@@ -759,6 +759,31 @@ export const EXERCISES = [
     easier: 'Statt hüpfen schnell auf die Zehen wippen.', harder: 'Etwas höher, bleib aber leise.',
     common: ['Laut landen – das heißt, die Wade federt nicht.', 'Aus den Knien springen statt aus den Fußgelenken.'],
   },
+  // ---------- Ab v0.15.0: Road to 5K – Kraftzirkel ----------
+  {
+    id: 'stepup', name: 'Step-up', icon: '🪜', cat: 'kraft', pos: 'stehend', perSide: true, special: 'road',
+    unit: 'wdh', base: [null, null, 8, 8, 10, 10, 12, 12],
+    steps: ['Vor eine stabile Stufe oder Bank stellen (Kniehöhe oder etwas darunter).', 'Einen Fuß ganz aufsetzen und über dieses Bein hochdrücken, bis du gerade stehst.', 'Langsam mit demselben Bein wieder absenken.'],
+    tip: 'Die Kraft kommt aus dem oberen Bein – das untere nur leicht abstoßen.',
+    easier: 'Niedrigere Stufe.', harder: 'Hantel vor der Brust oder höhere Stufe.',
+    common: ['Knie fällt nach innen', 'Mit dem unteren Bein abspringen', 'Oberkörper weit nach vorne kippen'],
+  },
+  {
+    id: 'band_pallof', name: 'Pallof-Press', icon: '🎗️', cat: 'kraft', pos: 'stehend', perSide: true, equip: ['band'], special: 'road',
+    unit: 'wdh', base: [null, null, 10, 10, 12, 12, 12, 12],
+    steps: ['Band seitlich auf Brusthöhe befestigen, seitlich dazu stellen, Band mit beiden Händen an der Brust.', 'Arme langsam gerade nach vorne drücken – das Band will dich verdrehen, du hältst dagegen.', '2 Sekunden halten, zurück zur Brust. Danach die Seite wechseln.'],
+    tip: 'Stärkt den Rumpf, ohne die Wirbelsäule zu beugen – ideal bei Bandscheiben-Vorgeschichte.',
+    easier: 'Näher an den Befestigungspunkt.', harder: 'Weiter weg oder im Ausfallschritt.',
+    common: ['Oberkörper dreht mit', 'Hohlkreuz', 'Schultern hochgezogen'],
+  },
+  {
+    id: 'koffertragen', name: 'Koffer tragen', icon: '🧳', cat: 'kraft', pos: 'stehend', perSide: true, equip: ['kurzhantel', 'kettlebell'], special: 'road',
+    unit: 'sek', base: [null, null, 30, 30, 40, 40, 45, 45],
+    steps: ['Hantel in eine Hand nehmen, Arm hängt locker.', 'Ganz aufrecht stehen und langsam gehen oder auf der Stelle marschieren.', 'Nicht zur Hantel-Seite kippen. Nach der Zeit die Hand wechseln.'],
+    tip: 'Die Rumpfseite gegenüber der Hantel arbeitet – so bleibt der Rücken stabil.',
+    easier: 'Leichteres Gewicht.', harder: 'Schwereres Gewicht oder langsamer gehen.',
+    common: ['Zur Hantel-Seite neigen', 'Schulter hängt nach unten', 'Luft anhalten'],
+  },
 ];
 
 export const byId = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));

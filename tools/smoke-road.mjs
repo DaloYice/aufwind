@@ -86,12 +86,27 @@ try {
   await click('#rs-back'); await click('#rs-calf');
   await fill('#rs-notes', 'Bandscheibe L4/L5, Wade beim Staffellauf');
   await fill('#rs-weight', '114');
+  await click('#rs-kh'); await click('#rs-band'); await fill('#rs-ftp', '250');
   await shot('r01-einrichten', false);
   await click('#rs-save'); await sleep(600);
   let st = await state();
   log('Road angelegt:', JSON.stringify({ phase: st.profiles[0].road.phase, race: st.profiles[0].road.raceDate, back: st.profiles[0].road.conditions.back, rolle: st.profiles[0].road.gear.rolle }));
   log('Heute – Einheit:', await text('.road-today h2'), '·', await text('.road-today .meta'));
   await shot('r02-heute');
+  // Rolle im Player
+  if (await exists('#road-start')) {
+    await click('#road-start'); await sleep(600); await click('[data-act="start"]'); await sleep(400);
+    for (let k = 0; k < 3; k++) { const act = await ev(`(document.querySelector('[data-act="next"]') || document.querySelector('[data-act="skip"]'))?.dataset.act`); if (act) await click(`[data-act="${act}"]`); await sleep(200); }
+    log('Rolle im Player:', await ev(`[...document.querySelectorAll('.player h2, .player p.muted')].slice(0, 2).map((e) => e.textContent.trim()).join(' | ')`));
+    await shot('r02b-rolle-player', false);
+    await ev(`document.querySelector('[data-act="close"], .player [aria-label="Schließen"], .player .icon-btn')?.click()`); await sleep(400);
+    await send('Page.reload'); await sleep(1500);
+  }
+  // Krafttag: Phase 1, Woche 3, Dienstag-Muster erzwingen über kraft-Tag
+  await patch(`(p, day) => { const d = new Date(); const dow = (d.getDay() + 6) % 7; p.road.phase = 2; p.road.phaseSince = day(15); p.road.phaseHistory.push({ date: day(15), phase: 2, reason: 'Test' }); }`);
+  log('Heute Phase 2:', await text('.road-today h2'), '·', await text('.road-today .ex-line'));
+  await shot('r02c-heute-p2');
+  await patch(`(p, day) => { p.road.phase = 1; p.road.phaseSince = day(0); p.road.phaseHistory = [{ date: day(0), phase: 1, reason: 'Start' }]; }`);
 
   // 2) Drei Wochen Verlauf → Phase 1 erfüllt
   await patch(`(p, day) => {

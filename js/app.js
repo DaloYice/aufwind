@@ -24,7 +24,7 @@ import { formatCode } from './core/syncdata.js';
 import { renderDashboard, bindTips } from './dashboard.js';
 import { startReminders, enableNotifications, notifySupported, pushSupport, pushActive, enablePush, disablePush, syncPush, reportDone } from './reminders.js';
 
-const VERSION = '0.14.0';
+const VERSION = '0.15.0';
 const SLOT_NAMES = { morning: 'Morgen-Challenge', evening: 'Abend-Challenge', program: 'Programm', extra: 'Andere Bewegung', custom: 'Training nach Wunsch', road: 'Road to 5K' };
 const view = $('#view');
 const tabbar = $('#tabbar');
@@ -494,17 +494,17 @@ function roadSessionCard(p, today) {
       <button class="btn ghost sm" id="road-again">Nochmal</button></section>`;
   }
   const uniq = [...new Set(s.steps.map((x) => x.id))];
-  const figId = s.steps.find((x) => hasFigure(x.id) && !['bauchatmung', 'waden', 'marschsitzend', 'fussgelenke', 'langsamgehen'].includes(x.id))?.id || s.steps[0].id;
+  const figId = (s.steps.find((x) => x.round && hasFigure(x.id)) || s.steps.find((x) => hasFigure(x.id) && !['bauchatmung', 'waden', 'marschsitzend', 'fussgelenke', 'langsamgehen'].includes(x.id)))?.id || s.steps[0].id;
   const canLong = ['rad', 'gehen', 'zuegig', 'lauf'].includes(s.type) && s.level === 'ok';
   const longMin = canLong ? road.sessionFor(p, today, { long: true }).minutes : 0;
   return `<section class="card session hero road-today">
     <div class="session-top"><div class="grow">
       <div class="slot-label">${s.planned !== s.type ? `Heute angepasst · geplant war ${esc(road.TYPES[s.planned].title)}` : 'Heute nach Plan'}</div>
-      <h2>${esc(T.title)}</h2>
+      <h2>${esc(s.title)}</h2>
       <div class="meta">${s.minutes} Min · mit Auf- und Abwärmen</div></div>
       <div class="session-fig" data-fig="${figId}"></div></div>
     ${reasons}
-    <p class="ex-line">${uniq.map((id) => esc(byId[id].name)).join(' · ')}</p>
+    <p class="ex-line">${s.info ? esc(s.info) : uniq.map((id) => esc(byId[id].name)).join(' · ')}</p>
     ${s.advice ? `<p class="small muted">${esc(s.advice)}</p>` : ''}
     <div class="session-foot"><button class="btn" id="road-start">${ICON.play}Training starten</button>
       ${canLong && longMin > s.minutes ? `<button type="button" class="link-btn" id="road-long">${ICON.plus}Freiwillig länger: ca. ${longMin} Min</button>` : ''}</div>
@@ -678,7 +678,14 @@ function showRoadSetup(p) {
         <label class="check" style="margin-top:10px"><input type="checkbox" id="rs-calf" ${r?.conditions?.calf ? 'checked' : ''}><span>Frühere Wadenverletzung<br><span class="small muted">Die Wade wird stufenweise aufgebaut, Laufen erst nach Belastungstests.</span></span></label>
       </div>
       <label class="field"><span>Notizen (optional)</span><textarea id="rs-notes" maxlength="300" placeholder="z. B. Bandscheibenvorfall L4/L5, Wade beim Staffellauf 2026">${esc(r?.conditions?.notes || '')}</textarea></label>
-      <label class="check"><input type="checkbox" id="rs-rolle" ${!r || r.gear?.rolle ? 'checked' : ''}><span>Rollentrainer vorhanden</span></label>
+      <div class="field"><span>Ausstattung</span>
+        <label class="check"><input type="checkbox" id="rs-rolle" ${!r || r.gear?.rolle ? 'checked' : ''}><span>Rollentrainer</span></label>
+        <label class="check" style="margin-top:10px"><input type="checkbox" id="rs-smart" ${!r || r.gear?.smart !== false ? 'checked' : ''}><span>Smarttrainer mit Wattanzeige</span></label>
+        <label class="check" style="margin-top:10px"><input type="checkbox" id="rs-kh" ${(p.equipment || []).includes('kurzhantel') ? 'checked' : ''}><span>Kurzhantel</span></label>
+        <label class="check" style="margin-top:10px"><input type="checkbox" id="rs-band" ${(p.equipment || []).includes('band') ? 'checked' : ''}><span>Widerstandsband</span></label>
+      </div>
+      <label class="field"><span>FTP in Watt (optional)</span><input type="number" inputmode="numeric" id="rs-ftp" min="50" max="600" value="${r?.gear?.ftp ?? ''}" placeholder="z. B. aus Zwift">
+        <span class="small muted" style="display:block;margin-top:6px">Mit FTP bekommst du auf der Rolle Wattbereiche, ohne FTP eine Anstrengung von 1 bis 10. Zwift schätzt die FTP nach ein paar Fahrten oder per Ramp-Test.</span></label>
       ${r ? '' : `<label class="field"><span>Start in Phase</span><select id="rs-phase">${road.PHASES.map((x) => `<option value="${x.n}">${x.n} · ${esc(x.name)}</option>`).join('')}</select>
         <span class="small muted" style="display:block;margin-top:6px">Empfohlen ist Phase 1. Eine spätere Phase nur, wenn du ihre Voraussetzungen schon sicher erfüllst.</span></label>`}
       <div class="warn small">Aufwind ersetzt keine ärztliche Beratung und gibt keine medizinische Trainingsfreigabe. Mit Bandscheiben-Vorgeschichte oder nach Verletzungen den Start bitte ärztlich oder physiotherapeutisch abklären.</div>
@@ -692,14 +699,17 @@ function showRoadSetup(p) {
     const today = toKey();
     const data = {
       raceDate, raceName: val('#rs-name') || '5-km-Lauf', targetWeight: num('#rs-target'),
-      rolle: $('#rs-rolle', sheet).checked, back: $('#rs-back', sheet).checked, calf: $('#rs-calf', sheet).checked, notes: val('#rs-notes'),
+      rolle: $('#rs-rolle', sheet).checked, smart: $('#rs-smart', sheet).checked, ftp: num('#rs-ftp'), back: $('#rs-back', sheet).checked, calf: $('#rs-calf', sheet).checked, notes: val('#rs-notes'),
     };
     if (!r) p.road = road.newRoad({ date: today, phase: Number(val('#rs-phase') || 1), ...data });
     else {
       Object.assign(r, { active: true, raceDate: data.raceDate, raceName: data.raceName, targetWeight: data.targetWeight, updatedAt: today });
-      r.gear = { ...(r.gear || {}), rolle: data.rolle };
+      r.gear = { ...(r.gear || {}), rolle: data.rolle, smart: data.smart, ftp: data.ftp };
       r.conditions = { back: data.back, calf: data.calf, notes: data.notes };
     }
+    const eq = new Set(p.equipment || []);
+    for (const [id, key] of [['#rs-kh', 'kurzhantel'], ['#rs-band', 'band']]) $(id, sheet).checked ? eq.add(key) : eq.delete(key);
+    p.equipment = [...eq];
     p.answers = { ...(p.answers || {}), age: num('#rs-age') ?? p.answers?.age, heightCm: num('#rs-height') ?? p.answers?.heightCm };
     const w = num('#rs-weight');
     if (w && w !== Number(lastW)) addLogEntry(p, 'weight', w, today);
