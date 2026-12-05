@@ -114,13 +114,52 @@ export function plannedType(p, date) {
 // ---------- Befinden und Sicherheitsregeln ----------
 
 /**
+ * Readiness-Check (Road to 5K): sieben Werte, schnell angetippt.
+ * sleep, energy, legs (Beine/Muskelkater), stress: 3 = gut, 2 = mittel, 1 = schlecht.
+ * back, calf: 0 = nichts, 1 = leicht, 2 = stark oder zunehmend. other: weitere Regionen (knie, huefte, schulter, handgelenk).
+ */
+export const READINESS = {
+  sleep: { label: 'Schlaf', opts: { 3: 'Gut', 2: 'Mäßig', 1: 'Schlecht' }, minus: { 2: 8, 1: 20 } },
+  energy: { label: 'Energie', opts: { 3: 'Viel', 2: 'Normal', 1: 'Wenig' }, minus: { 2: 0, 1: 25 } },
+  legs: { label: 'Beine', opts: { 3: 'Frisch', 2: 'Etwas Muskelkater', 1: 'Starker Muskelkater' }, minus: { 2: 8, 1: 20 } },
+  stress: { label: 'Stress', opts: { 3: 'Entspannt', 2: 'Etwas', 1: 'Viel' }, minus: { 2: 5, 1: 15 } },
+  back: { label: 'Rücken', opts: { 0: 'Nichts', 1: 'Leicht', 2: 'Stark / zunehmend' }, minus: { 1: 15, 2: 60 } },
+  calf: { label: 'Wade', opts: { 0: 'Nichts', 1: 'Leicht', 2: 'Stark / zunehmend' }, minus: { 1: 15, 2: 60 } },
+};
+export const OTHER_REGIONS = ['knie', 'huefte', 'schulter', 'handgelenk'];
+export const READY_LIGHT = 75;
+export const READY_REGEN = 45;
+
+/** Aus den Antworten des Readiness-Checks das gespeicherte Befinden (kompatibel mit pain/acute/energy). */
+export function readinessCheckin(v, at = new Date().toISOString()) {
+  const pain = [...(v.back ? ['ruecken'] : []), ...(v.calf ? ['wade'] : []), ...(v.other || []).filter((r) => OTHER_REGIONS.includes(r))];
+  const ci = { kind: 'road', sleep: v.sleep, energy: v.energy, legs: v.legs, stress: v.stress, back: v.back, calf: v.calf, mood: 2, pain, at };
+  if (v.back === 2 || v.calf === 2) ci.acute = true;
+  ci.readiness = readiness(ci).score;
+  return ci;
+}
+
+/** Nachvollziehbarer Score 0–100: 100 minus feste Abzüge je Antwort. Ohne Readiness-Check: null. */
+export function readiness(ci) {
+  if (!ci || ci.kind !== 'road') return null;
+  const factors = [];
+  for (const [key, def] of Object.entries(READINESS)) {
+    const d = def.minus[ci[key]] || 0;
+    if (d) factors.push({ key, label: `${def.label}: ${def.opts[ci[key]]}`, minus: d });
+  }
+  for (const r of (ci.pain || []).filter((x) => OTHER_REGIONS.includes(x))) factors.push({ key: r, label: `Beschwerden ${PAIN_LABELS[r]}`, minus: 10 });
+  const score = Math.max(0, 100 - factors.reduce((t, f) => t + f.minus, 0));
+  return { score, factors };
+}
+
+/**
  * Sicherheitsregeln auf Basis des heutigen Befindens. Reine Funktion, eigenständig testbar.
  * Liefert die tatsächliche Tagesart, zu meidende Übungen und Begründungen.
  * level: ok | reduce (angepasst) | rest (heute keine Belastung) | stop (keine Belastung + Abklärung empfehlen)
  */
 export function safety(p, date, planned = plannedType(p, date)) {
   const ci = checkinOf(p, date);
-  const res = { type: planned, level: 'ok', avoid: new Set(), reasons: [], advice: '' };
+  const res = { type: planned, level: 'ok', avoid: new Set(), reasons: [], advice: '', light: false };
   if (!ci || ci.skipped) return res;
   const pain = ci.pain || [];
   const key = pain.filter((r) => KEY_REGIONS.includes(r));
@@ -159,7 +198,26 @@ export function safety(p, date, planned = plannedType(p, date)) {
     res.reasons.push(`Beschwerden ${pain.map((r) => PAIN_LABELS[r]).join(', ')}: belastende Übungen fallen heute weg.`);
   }
 
-  // Wenig Energie / schlecht erholt → Krafteinheit und Lauf werden zur Regeneration
+  // Readiness-Check: Score entscheidet über leichter / nur locker, starker Muskelkater ersetzt Kraft
+  const rd = readiness(ci);
+  if (rd) {
+    const why = rd.factors.length ? ` (${rd.factors.map((f) => f.label).join(', ')})` : '';
+    if (ci.legs === 1 && res.type === 'kraft') {
+      res.type = rolle ? 'rad' : 'regen';
+      res.light = true;
+      res.reasons.push(`Starker Muskelkater: heute ${rolle ? 'locker auf der Rolle' : 'aktive Regeneration'} statt Kraftzirkel.`);
+    } else if (rd.score < READY_REGEN && !['regen', 'mobil'].includes(res.type)) {
+      res.reasons.push(`Bereitschaft ${rd.score}/100${why}: heute nur ${TYPES.regen.title} statt ${TYPES[res.type].title}.`);
+      res.type = 'regen';
+    } else if (rd.score < READY_LIGHT) {
+      res.light = true;
+      res.reasons.push(`Bereitschaft ${rd.score}/100${why}: heute etwas leichter.`);
+    }
+    if (res.reasons.length && res.level === 'ok') res.level = 'reduce';
+    return res;
+  }
+
+  // Ohne Readiness-Check (einfaches Befinden): wenig Energie → Krafteinheit und Lauf werden zur Regeneration
   if (ci.energy === 1 && (res.type === 'kraft' || res.type === 'lauf')) {
     res.reasons.push(`Wenig Energie: ${TYPES[res.type].title} heute durch Aktive Regeneration ersetzt.`);
     res.type = 'regen';
@@ -384,13 +442,13 @@ export function sessionFor(p, date, { long = false } = {}) {
   }
   const ci = checkinOf(p, date);
   const allowLong = long && ['rad', 'gehen', 'zuegig', 'lauf'].includes(type) && safe.level === 'ok';
-  const parts = build(type, p, date, { long: allowLong, avoid: safe.avoid, lowEnergy: ci?.energy === 1 });
+  const parts = build(type, p, date, { long: allowLong, avoid: safe.avoid, lowEnergy: safe.light || (ci?.kind !== 'road' && ci?.energy === 1) });
   parts.main = parts.main.filter((x) => !safe.avoid.has(x.id));
   if (!parts.main.length) parts.main = build('regen', p, date).main;
   const steps = fitSteps(parts, allowLong ? LONG_SEC : MAX_SEC);
   const title = parts.name || (allowLong ? `${TYPES[type].title} (lang)` : TYPES[type].title);
   const rounds = Math.max(1, ...steps.map((s) => s.round || 1));
-  return { ...base, long: allowLong, info: parts.info || '', ...summarize(ROAD_SLOT, title, TYPES[type].icon, steps, parts.rest, rounds), type, planned };
+  return { ...base, long: allowLong, info: parts.info || '', readiness: readiness(ci)?.score ?? null, ...summarize(ROAD_SLOT, title, TYPES[type].icon, steps, parts.rest, rounds), type, planned };
 }
 
 /** Lohnt sich ein Hinweis auf längere Einheiten? (5 km dauern zu Beginn eher 35–45 Minuten.) */

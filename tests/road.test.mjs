@@ -282,3 +282,53 @@ test('Wochenmuster: Rolle und Kraft wechseln sich ab', () => {
     for (let i = 0; i < 6; i++) assert.ok(!(ph.week[i] === 'kraft' && ph.week[i + 1] === 'kraft'), `Phase ${ph.n}: Kraft an zwei Tagen hintereinander`);
   }
 });
+
+// ---------- Etappe 3: Readiness-Check ----------
+const good = { sleep: 3, energy: 3, legs: 3, stress: 3, back: 0, calf: 0, other: [] };
+
+test('Readiness: Score ist nachvollziehbar (100 minus feste Abzüge) und alles gut = 100', () => {
+  assert.equal(R.readiness(R.readinessCheckin(good)).score, 100);
+  const r = R.readiness(R.readinessCheckin({ ...good, sleep: 1, stress: 1 }));
+  assert.equal(r.score, 65);
+  assert.deepEqual(r.factors.map((f) => f.minus), [20, 15]);
+  assert.equal(R.readiness({ energy: 2, mood: 2, pain: [] }), null, 'einfaches Befinden hat keinen Score');
+});
+
+test('Readiness: alles gut → Plan unverändert; mittel → leichter; schlecht → nur locker', () => {
+  const p = athlete({ ftp: 250 });
+  const d = '2026-12-08'; // Kraft
+  const plain = R.sessionFor(p, d);
+  p.checkins[d] = R.readinessCheckin(good);
+  assert.deepEqual(R.sessionFor(p, d).steps, plain.steps);
+  p.checkins[d] = R.readinessCheckin({ ...good, sleep: 1, stress: 1 }); // 65
+  const light = R.sessionFor(p, d);
+  assert.equal(light.type, 'kraft');
+  assert.equal(light.level, 'reduce');
+  assert.ok(light.reasons[0].includes('65/100'), light.reasons[0]);
+  assert.ok(light.durationSec <= plain.durationSec);
+  p.checkins[d] = R.readinessCheckin({ ...good, sleep: 1, energy: 1, stress: 1 }); // 40
+  assert.equal(R.sessionFor(p, d).type, 'regen');
+});
+
+test('Readiness: starker Muskelkater ersetzt Kraft durch lockere Rolle', () => {
+  const p = athlete({ ftp: 250 });
+  const d = '2026-12-08';
+  p.checkins[d] = R.readinessCheckin({ ...good, legs: 1 });
+  const s = R.sessionFor(p, d);
+  assert.equal(s.type, 'rad');
+  assert.match(s.title, /Grundlage/);
+});
+
+test('Readiness: Rücken oder Wade „stark / zunehmend“ → keine Belastung, Abklärung empfohlen', () => {
+  const p = athlete();
+  const d = '2026-12-08';
+  p.checkins[d] = R.readinessCheckin({ ...good, calf: 2 });
+  const s = R.sessionFor(p, d);
+  assert.equal(s.level, 'stop');
+  assert.equal(s.steps.length, 0);
+  // leicht: angepasst, belastende Übungen fallen weg
+  p.checkins[d] = R.readinessCheckin({ ...good, back: 1 });
+  const t = R.sessionFor(p, d);
+  assert.equal(t.level, 'reduce');
+  for (const x of t.steps) assert.ok(!STRAIN.ruecken.includes(x.id) || !x.round, x.id);
+});

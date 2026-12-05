@@ -79,6 +79,9 @@ export function runPlayer(challenge, settings, onDone, { allowPartial = false, h
     .map(([i, amount]) => ({ id: steps[i].id, amount }));
   const short = (ex, n) => (ex.unit === 'wdh' ? `${n}×` : `${n} s`);
   let pausedBeforeQuit = false;
+  let hurting = false; // „Tut weh?“-Abfrage offen
+  let easierNote = false; // leichtere Variante für die aktuelle Übung anzeigen
+  const hurt = []; // Übungen, die heute wegen Beschwerden weggelassen wurden
 
   const sound = (f, ms) => settings.sound && beep(f, ms);
 
@@ -157,9 +160,21 @@ export function runPlayer(challenge, settings, onDone, { allowPartial = false, h
       ? `<div class="seg-progress" aria-hidden="true">${steps.map((_, i) => `<i class="${i < idx || (i === idx && phase === 'rest') ? 'done' : i === idx ? 'cur' : ''}"></i>`).join('')}</div>`
       : `<div class="progressbar" style="margin:12px 0 0"><i style="width:${Math.round((idx / steps.length) * 100)}%"></i></div>`;
     return `<div class="row spread"><button class="icon-btn" data-act="quit" aria-label="Beenden">${ICON.close}</button>
-      <span class="muted small">${Math.min(idx + 1, steps.length)} / ${steps.length}${challenge.rounds > 1 ? ` · Runde ${steps[Math.min(idx, steps.length - 1)].round}/${challenge.rounds}` : ''}</span>
+      <span class="muted small">${Math.min(idx + 1, steps.length)} / ${steps.length}${(() => { const r = steps[Math.min(idx, steps.length - 1)].round; return challenge.rounds > 1 && r ? ` · Runde ${r}/${challenge.rounds}` : ''; })()}</span>
       <button class="icon-btn" data-act="back" aria-label="${phase === 'rest' || idx > 0 ? 'Zurück zur vorigen Übung' : 'Übung neu starten'}">${ICON.back}</button></div>
       ${segs}`;
+  }
+
+  /** Vorschau im Intro: Rolle als Abschnitte, sonst die Übungen mit Menge (je einmal). */
+  function preview() {
+    const seen = new Set();
+    const items = [];
+    for (const st of steps) {
+      const ex = exOf(st);
+      if (st.id === 'rolle') items.push(`<li><b>${fmtClock(st.amount)}</b> ${esc(st.label || ex.name)}</li>`);
+      else if (!seen.has(st.id)) { seen.add(st.id); items.push(`<li><b>${esc(fmtAmount(ex, st.amount))}</b> ${esc(ex.name)}${st.label ? ` <span class="muted">· ${esc(st.label)}</span>` : ''}</li>`); }
+    }
+    return `<details class="preview"${items.length <= 14 ? ' open' : ''}><summary>Ablauf ansehen</summary><ol>${items.join('')}</ol></details>`;
   }
 
   function render() {
@@ -175,8 +190,11 @@ export function runPlayer(challenge, settings, onDone, { allowPartial = false, h
         ${challenge.interval
           ? `<div class="banner small" style="text-align:left"><b>Intervall-Modus:</b> ${steps.find((s) => s.unit)?.amount ?? ''} Sekunden Vollgas, ${restSec} Sekunden Pause – so viele saubere Wiederholungen wie möglich.</div>
              <div class="warn small" style="text-align:left">Bei Schmerzen, Brustenge oder Schwindel sofort aufhören.</div>`
+          : challenge.slot === 'road'
+            ? `<div class="warn small" style="text-align:left">${challenge.type === 'rad' ? 'Harte Abschnitte dürfen fordern, die lockeren sind wirklich locker.' : 'Saubere Technik vor Tempo: Bauch fest, Rücken gerade, kontrolliert absenken.'} Bei Schmerzen, Brustenge oder Schwindel sofort aufhören.</div>`
           : `<div class="warn small" style="text-align:left">Bewege dich in deinem Tempo. Du solltest noch sprechen können.
         Bei Schmerzen, Brustenge oder Schwindel sofort aufhören.</div>`}`;
+      body += preview();
       controls = `<button class="btn block" data-act="start">Los geht's</button>`;
       body += '<p class="swipe-hint">Tipp: Im Workout nach links wischen = weiter, nach rechts = zurück.</p>';
     } else if (phase === 'work') {
@@ -190,14 +208,19 @@ export function runPlayer(challenge, settings, onDone, { allowPartial = false, h
           <p class="small muted">${ex.perSide ? 'je Seite · ' : ''}in deinem Tempo – mehr oder weniger geschafft? Einfach anpassen.</p>`}
         ${(() => { const h = history?.(ex.id); return h ? `<p class="small hist">Letztes Mal <b>${short(ex, h.last)}</b> · Bestwert <b>${short(ex, h.best)}</b></p>` : ''; })()}
         <details><summary>So geht's</summary><ol class="steps">${ex.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
-          <p class="small"><b>Tipp:</b> ${esc(ex.tip)}</p></details>
-        <p class="small muted"><b>Zu schwer?</b> ${esc(ex.easier)}</p>`;
+          <p class="small"><b>Tipp:</b> ${esc(ex.tip)}</p>
+          ${ex.common?.length ? `<p class="small" style="margin-bottom:4px"><b>Typische Fehler</b></p><ul class="common">${ex.common.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}</details>
+        ${easierNote ? `<div class="banner small easier"><b>Leichter:</b> ${esc(ex.easier)}</div>` : `<p class="small muted"><b>Zu schwer?</b> ${esc(ex.easier)}</p>`}
+        <button type="button" class="link-btn hurt-btn" data-act="hurt">Tut weh?</button>`;
       controls = timed
         ? `<button class="btn ghost" data-act="pause">${paused ? 'Weiter' : 'Pause'}</button><button class="btn soft" data-act="skip">Überspringen</button>`
         : `<button class="btn ghost" data-act="skip">Überspringen</button><button class="btn" data-act="next">✓ Geschafft</button>`;
     } else if (phase === 'rest') {
       const nx = exOf(steps[idx + 1]);
-      body = `<h2 class="rest">${challenge.interval ? 'Pause' : 'Kurz durchatmen'}</h2>${ring(restSec)}
+      const cur = steps[idx], nxt = steps[idx + 1];
+      const roundEnd = cur.round && cur.round !== nxt.round;
+      const head = roundEnd ? (nxt.round ? `Runde ${cur.round} geschafft` : 'Zirkel geschafft') : challenge.interval ? 'Pause' : 'Kurz durchatmen';
+      body = `<h2 class="rest">${head}</h2>${roundEnd ? `<p class="muted round-note">${nxt.round ? `Gleich Runde ${nxt.round} von ${challenge.rounds}` : 'Jetzt noch der Abschluss'}</p>` : ''}${ring(restSec)}
         <div class="next-up">${hasFigure(nx.id) ? '<div class="fig-stage small" id="fig-next"></div>' : `<div class="ex-icon">${nx.icon}</div>`}
           <div><div class="eyebrow">Als Nächstes</div><h3>${esc(nx.name)}</h3><p class="small muted">${esc(fmtAmount(nx, steps[idx + 1].amount))}</p></div></div>`;
       controls = `<button class="btn ghost" data-act="pause">${paused ? 'Weiter' : 'Pause'}</button><button class="btn soft" data-act="more">+15 s</button><button class="btn" data-act="skip">Los</button>`;
@@ -224,6 +247,17 @@ export function runPlayer(challenge, settings, onDone, { allowPartial = false, h
         <button class="btn ghost" data-act="discard">${canSave ? 'Verwerfen' : 'Beenden'}</button></div>`;
     }
 
+    if (hurting && !quitting) {
+      body = `<h1>Tut weh?</h1>
+        <div class="warn small" style="text-align:left">Stechender, ausstrahlender oder zunehmender Schmerz: sofort aufhören. Wenn es nicht schnell abklingt, ärztlich oder physiotherapeutisch abklären lassen.</div>
+        <p class="muted">Bei leichtem Ziehen: ${esc(ex.easier)}</p>`;
+      controls = `<div class="feedback">
+        <button class="btn soft" data-act="hurt-easier">Leichter weitermachen</button>
+        <button class="btn soft" data-act="hurt-drop">${esc(ex.name)} heute weglassen</button>
+        <button class="btn ghost" data-act="quit">Training beenden</button>
+        <button class="btn ghost" data-act="hurt-back">Zurück, geht doch</button></div>`;
+    }
+
     root.classList.toggle('resting', phase === 'rest');
     root.innerHTML = `${phase === 'done' || phase === 'intro' || quitting ? `<div class="row"><button class="icon-btn" data-act="${quitting ? 'resume' : 'quit'}" aria-label="${quitting ? 'Zurück zur Übung' : 'Schließen'}">${ICON.close}</button></div>` : header()}
       <div class="player-body">${body}</div><div class="player-controls">${controls}</div>`;
@@ -241,6 +275,7 @@ export function runPlayer(challenge, settings, onDone, { allowPartial = false, h
   function enterWork() {
     phase = 'work';
     side = 1;
+    easierNote = false;
     paused = false;
     const step = steps[idx];
     const ex = exOf(step);
@@ -295,9 +330,23 @@ export function runPlayer(challenge, settings, onDone, { allowPartial = false, h
     if (fb) {
       const durationSec = Math.round((Date.now() - startedAt) / 1000);
       cleanup();
-      onDone({ feedback: fb, durationSec, done: doneList() });
+      onDone({ feedback: fb, durationSec, done: doneList(), hurt });
       return;
     }
+    if (act === 'hurt') { hurting = true; pausedBeforeQuit = paused; paused = true; render(); root.querySelector('[data-act="hurt-easier"]')?.focus(); return; }
+    if (act === 'hurt-back' || act === 'hurt-easier') {
+      hurting = false; paused = pausedBeforeQuit; easierNote = act === 'hurt-easier';
+      render(); updateRing(); return;
+    }
+    if (act === 'hurt-drop') {
+      const id = steps[idx].id;
+      hurt.push(id);
+      for (let i = steps.length - 1; i > idx; i--) if (steps[i].id === id) steps.splice(i, 1);
+      hurting = false; paused = false;
+      next(true);
+      return;
+    }
+    if (act === 'quit') hurting = false;
     if (act === 'start') enterWork();
     else if (act === 'next') next();
     else if (act === 'skip') next(phase === 'work');
@@ -338,7 +387,7 @@ export function runPlayer(challenge, settings, onDone, { allowPartial = false, h
       const doneSteps = finishedSteps();
       const durationSec = Math.round((Date.now() - startedAt) / 1000);
       cleanup();
-      onDone({ feedback: 'passt', durationSec, partial: true, doneSteps, done: doneList() });
+      onDone({ feedback: 'passt', durationSec, partial: true, doneSteps, done: doneList(), hurt });
     }
   });
 
@@ -349,7 +398,7 @@ export function runPlayer(challenge, settings, onDone, { allowPartial = false, h
     if (touchX == null) return;
     const dx = e.clientX - touchX, dy = e.clientY - touchY;
     touchX = null;
-    if (quitting || (phase !== 'work' && phase !== 'rest') || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.7) return;
+    if (quitting || hurting || (phase !== 'work' && phase !== 'rest') || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.7) return;
     haptic(10);
     if (dx < 0) next(phase === 'work');
     else { clearInterval(timer); if (phase === 'work' && idx > 0) idx--; enterWork(); }

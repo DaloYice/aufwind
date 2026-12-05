@@ -132,18 +132,26 @@ try {
   await ev(`document.querySelector('[data-close]').click()`); await sleep(300);
 
   // 4) Rückenbeschwerden heute → angepasst
-  await click('#ci-more'); await sleep(300);
-  await click('[data-group="pain"] [data-v="ruecken"]');
-  await click('#ci-save'); await sleep(500);
+  if (await exists('#rd-edit')) { await click('#rd-edit'); await sleep(300); }
+  await click('[data-rkey="sleep"] [data-v="2"]'); await click('[data-rkey="back"] [data-v="1"]');
+  await shot('r06b-readiness', false);
+  await click('#rd-save'); await sleep(500);
+  log('Readiness-Karte:', await text('.ready-mini'));
   log('Mit Rücken:', await text('.road-today .slot-label'), '·', await text('.road-reasons'));
   await shot('r07-angepasst');
 
   // 5) Training durchspielen
   if (await exists('#road-start')) {
     await click('#road-start'); await sleep(800);
+    await shot('r07b-vorschau', false);
     await click('[data-act="start"]'); await sleep(400);
     log('Player – erste Übung:', await ev(`[...document.querySelectorAll('.player h2, .player p.muted')].slice(0, 2).map((e) => e.textContent.trim()).join(' | ')`));
     await shot('r08-player', false);
+    await click('[data-act="hurt"]'); await sleep(300);
+    await shot('r08b-tut-weh', false);
+    const before = await ev(`document.querySelector('.player .muted.small')?.textContent`);
+    await click('[data-act="hurt-drop"]'); await sleep(400);
+    log('Tut weh → weggelassen:', before, '→', await ev(`document.querySelector('.player .muted.small')?.textContent`));
     for (let k = 0; k < 80 && !(await exists('[data-fb]')); k++) {
       const act = await ev(`(document.querySelector('[data-act="next"]') || document.querySelector('[data-act="skip"]'))?.dataset.act`);
       if (!act) { await sleep(200); continue; }

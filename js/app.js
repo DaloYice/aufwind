@@ -24,7 +24,7 @@ import { formatCode } from './core/syncdata.js';
 import { renderDashboard, bindTips } from './dashboard.js';
 import { startReminders, enableNotifications, notifySupported, pushSupport, pushActive, enablePush, disablePush, syncPush, reportDone } from './reminders.js';
 
-const VERSION = '0.15.0';
+const VERSION = '0.16.0';
 const SLOT_NAMES = { morning: 'Morgen-Challenge', evening: 'Abend-Challenge', program: 'Programm', extra: 'Andere Bewegung', custom: 'Training nach Wunsch', road: 'Road to 5K' };
 const view = $('#view');
 const tabbar = $('#tabbar');
@@ -535,7 +535,7 @@ function renderRoadToday(p) {
       <h1>${greet}, ${esc(p.name)}</h1></div><button type="button" class="avatar" id="avatar" aria-label="Profil wechseln oder öffnen">${p.emoji || '🙂'}</button></header>
     <div class="stack">
       ${roadHead(p, today)}
-      ${checkinCard(p, today)}
+      ${roadCheckinCard(p, today)}
       ${roadSessionCard(p, today)}
       ${roadWeek(p, today)}
       ${sb.suggest ? `<div class="warn"><b>Etwas viel zuletzt?</b><p class="small">${esc(sb.reason)} Schau dir an, ob ein Schritt zurück sinnvoll ist.</p><button class="btn sm" data-open-phase>Ansehen</button></div>`
@@ -559,7 +559,7 @@ function renderRoadToday(p) {
 
   $$('[data-fig]').forEach((el) => renderStatic(el, el.dataset.fig, 1, 76));
   $('#avatar').addEventListener('click', () => showProfiles(p));
-  bindCheckin(p, today);
+  bindRoadCheckin(p, today);
   $('#road-phase').addEventListener('click', () => showPhase(p));
   $$('[data-open-phase]').forEach((b) => b.addEventListener('click', () => showPhase(p)));
   $('#road-start')?.addEventListener('click', () => startRoadSession(p));
@@ -592,10 +592,12 @@ function startRoadSession(p, { long = false } = {}) {
     addSession(p, {
       date: today, slot: road.ROAD_SLOT, ...(res.partial ? { partial: true } : {}), feedback: res.partial ? 'passt' : res.feedback,
       durationSec: res.durationSec, title: c.title, type: c.type, phase: c.phase, cats: catSeconds(c, res.durationSec),
+      ...(c.readiness != null ? { readiness: c.readiness } : {}), ...(res.hurt?.length ? { hurt: res.hurt } : {}),
     });
     finishUpdate(p);
     renderToday(p);
-    if (res.partial) toast('Gespeichert. Nachholen musst du nichts – morgen geht es nach Plan weiter.', 3800);
+    if (res.hurt?.length) toast(`Gespeichert. ${res.hurt.map((id) => byId[id].name).join(', ')} hast du wegen Beschwerden weggelassen – trag das morgen im Check ein, falls es noch zwickt.`, 5000);
+    else if (res.partial) toast('Gespeichert. Nachholen musst du nichts – morgen geht es nach Plan weiter.', 3800);
     else feedbackToast(res.feedback);
   }, playerOpts(p, { allowPartial: true }));
 }
@@ -744,6 +746,72 @@ function bindRoadProfile(p) {
     renderProfile(p);
     toast('Road to 5K pausiert – die Challenges sind zurück.');
   });
+}
+
+// ---------- Readiness-Check (Road to 5K) ----------
+let readyEdit = false;
+const READY_DEFAULT = { sleep: 3, energy: 3, legs: 3, stress: 3, back: 0, calf: 0, other: [] };
+
+function roadCheckinCard(p, today) {
+  const ci = checkinOf(p, today);
+  const rd = road.readiness(ci);
+  if (ci && !ci.skipped && !readyEdit) {
+    const score = rd ? rd.score : null;
+    const sub = rd ? (rd.factors.length ? rd.factors.map((f) => f.label).join(' · ') : 'Alles im grünen Bereich') : 'Kurz-Befinden';
+    return `<section class="card ready-mini">
+      <div class="row">${score != null ? `<div class="ready-score${score < road.READY_REGEN ? ' low' : score < road.READY_LIGHT ? ' mid' : ''}" aria-hidden="true">${score}</div>` : icoTile('heart', 'green')}
+        <div class="grow"><div class="eyebrow">Bereitschaft heute${score != null ? ` · ${score} von 100` : ''}</div><b>${esc(sub)}</b></div>
+        <button type="button" class="link-btn" id="rd-edit">Ändern</button></div></section>`;
+  }
+  const v = rd ? { sleep: ci.sleep, energy: ci.energy, legs: ci.legs, stress: ci.stress, back: ci.back, calf: ci.calf, other: (ci.pain || []).filter((r) => road.OTHER_REGIONS.includes(r)) } : { ...READY_DEFAULT };
+  const pain = (key) => key === 'back' || key === 'calf';
+  const row = (key) => {
+    const def = road.READINESS[key];
+    const opts = Object.entries(def.opts).sort((a, b) => (pain(key) ? a[0] - b[0] : b[0] - a[0]));
+    return `<div class="ready-row"><span class="ready-label" id="rl-${key}">${def.label}</span>
+      <div class="seg" role="radiogroup" aria-labelledby="rl-${key}" data-rkey="${key}">${opts.map(([k, l]) => {
+        const on = Number(k) === v[key];
+        const bad = pain(key) ? k === '2' : k === '1';
+        return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}${bad ? ' bad' : ''}" data-v="${k}">${l}</button>`;
+      }).join('')}</div></div>`;
+  };
+  return `<section class="card ready" id="ready">
+    <div class="ready-head"><h3>Wie bist du heute drauf?</h3><span class="small muted">Vorausgewählt ist „alles gut“ – nur ändern, was nicht passt.</span></div>
+    ${['sleep', 'energy', 'legs', 'stress', 'back', 'calf'].map(row).join('')}
+    <div class="ready-row"><span class="ready-label">Sonst noch?</span>
+      <div class="chips-select" role="group" aria-label="Weitere Beschwerden" data-rother>${road.OTHER_REGIONS.map((r) => `<button type="button" aria-pressed="${v.other.includes(r)}" class="${v.other.includes(r) ? 'selected' : ''}" data-v="${r}">${PAIN_LABELS[r]}</button>`).join('')}</div></div>
+    <p class="small muted ready-note">„Stark / zunehmend“ bei Rücken oder Wade heißt: heute keine Belastung. Die App stellt keine Diagnose.</p>
+    <div class="row" style="margin-top:4px">${ci && !ci.skipped ? '<button type="button" class="btn ghost" id="rd-cancel">Abbrechen</button>' : '<button type="button" class="btn ghost" id="rd-skip">Später</button>'}<button type="button" class="btn grow" id="rd-save">Speichern</button></div>
+  </section>`;
+}
+
+function bindRoadCheckin(p, today) {
+  $('#rd-edit')?.addEventListener('click', () => { readyEdit = true; renderToday(p); $('#ready .seg button.on')?.focus(); });
+  const card = $('#ready');
+  if (!card) return;
+  $$('.seg [data-v]', card).forEach((b) => b.addEventListener('click', () => {
+    $$('[data-v]', b.parentElement).forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); });
+    haptic(5);
+  }));
+  $$('[data-rother] [data-v]', card).forEach((b) => b.addEventListener('click', () => {
+    b.classList.toggle('selected');
+    b.setAttribute('aria-pressed', String(b.classList.contains('selected')));
+  }));
+  $('#rd-save', card).addEventListener('click', () => {
+    const val = (k) => Number($(`[data-rkey="${k}"] .on`, card)?.dataset.v ?? READY_DEFAULT[k]);
+    const v = {
+      sleep: val('sleep'), energy: val('energy'), legs: val('legs'), stress: val('stress'), back: val('back'), calf: val('calf'),
+      other: $$('[data-rother] .selected', card).map((b) => b.dataset.v),
+    };
+    p.checkins[today] = road.readinessCheckin(v);
+    readyEdit = false;
+    store.save();
+    renderToday(p);
+    const s = road.sessionFor(p, today);
+    toast(s.level === 'stop' ? 'Danke. Heute keine Belastung – gute Besserung.' : s.level === 'reduce' ? 'Danke – die Einheit ist angepasst.' : 'Alles klar – heute nach Plan.', 3200);
+  });
+  $('#rd-skip', card)?.addEventListener('click', () => { p.checkins[today] = { skipped: true, at: new Date().toISOString() }; store.save(); renderToday(p); });
+  $('#rd-cancel', card)?.addEventListener('click', () => { readyEdit = false; renderToday(p); });
 }
 
 // ---------- Befinden ----------
