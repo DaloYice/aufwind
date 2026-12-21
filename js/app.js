@@ -23,9 +23,10 @@ import { startSync, syncNow, syncCode, syncStatus, onSyncStatus, setupSync, join
 import { formatCode } from './core/syncdata.js';
 import { renderDashboard, bindTips } from './dashboard.js';
 import { renderBody, weightSheet, weightTileHTML } from './views/body.js';
+import { renderFood, foodTileHTML } from './views/food.js';
 import { startReminders, enableNotifications, notifySupported, pushSupport, pushActive, enablePush, disablePush, syncPush, reportDone } from './reminders.js';
 
-const VERSION = '0.17.0';
+const VERSION = '0.18.0';
 const SLOT_NAMES = { morning: 'Morgen-Challenge', evening: 'Abend-Challenge', program: 'Programm', extra: 'Andere Bewegung', custom: 'Training nach Wunsch', road: 'Road to 5K' };
 const view = $('#view');
 const tabbar = $('#tabbar');
@@ -115,8 +116,8 @@ function updateGoButton() {
 $('#tab-go')?.addEventListener('click', () => { haptic(10); goNow(); });
 
 // ---------- Router ----------
-const routes = { heute: renderToday, uebungen: renderLibrary, welt: renderWorld, fortschritt: renderProgress, profil: renderProfile, neu: renderOnboarding, koerper: renderKoerper, mehr: renderMore };
-const TAB_OF = { welt: 'uebungen', fortschritt: 'mehr', profil: 'mehr' };
+const routes = { heute: renderToday, uebungen: renderLibrary, welt: renderWorld, fortschritt: renderProgress, profil: renderProfile, neu: renderOnboarding, koerper: renderKoerper, ernaehrung: renderErnaehrung, mehr: renderMore };
+const TAB_OF = { welt: 'uebungen', fortschritt: 'mehr', profil: 'mehr', ernaehrung: 'koerper' };
 
 // ---------- Navigation (ab v0.17.0) ----------
 // Handy: Tabbar Heute · Training · Start · Körper · Mehr. PC (ab 1000 px): Seitenleiste mit denselben Gruppen.
@@ -124,7 +125,7 @@ const TAB_OF = { welt: 'uebungen', fortschritt: 'mehr', profil: 'mehr' };
 const NAV = [
   { group: 'Heute', items: [['heute', 'Übersicht', 'sun']] },
   { group: 'Training', items: [['uebungen', 'Training & Übungen', 'dumbbell']] },
-  { group: 'Körper', items: [['koerper', 'Gewicht & Maße', 'scale']] },
+  { group: 'Körper', items: [['koerper', 'Gewicht & Maße', 'scale'], ['ernaehrung', 'Ernährung', 'leaf']] },
   { group: 'Auswertung', items: [['fortschritt', 'Fortschritt', 'chart']] },
   { group: 'Konto', items: [['profil', 'Profil & Einstellungen', 'user']] },
 ];
@@ -146,6 +147,7 @@ function renderMore(p) {
     ...(p.road?.active ? [['road', 'Road to 5K', 'Phasen, Kriterien, Belastungstests und Wettkampftermin', 'flag']] : []),
     ['fortschritt', 'Fortschritt', 'Wochenübersicht, Einheiten, Bestwerte und Abzeichen', 'chart'],
     ['koerper', 'Gewicht & Maße', 'Gewicht mit 7-Tage-Schnitt, Zwischenziele, Bauchumfang und weitere Werte', 'scale'],
+    ['ernaehrung', 'Ernährung & Trinken', 'Mahlzeiten, eigene Lebensmittel und Rezepte, Makros, Wochenübersicht', 'leaf'],
     ['profil', 'Profil & Einstellungen', 'Persönliche Angaben, Erinnerungen, Darstellung, Geräte-Abgleich, Sicherung', 'user'],
   ];
   view.innerHTML = `<header class="page-head"><div class="eyebrow">Mehr</div><h1>Alle Bereiche</h1></header>
@@ -155,8 +157,11 @@ function renderMore(p) {
   $('[data-road]')?.addEventListener('click', () => showPhase(p));
 }
 
-function renderKoerper(p) {
-  renderBody(view, p, { finishUpdate, rerender: () => { const y = scrollY; renderKoerper(store.activeProfile()); scrollTo(0, y); } });
+function renderKoerper(p, arg) {
+  renderBody(view, p, { finishUpdate, rerender: () => { const y = scrollY; renderKoerper(store.activeProfile(), arg); scrollTo(0, y); } }, arg);
+}
+function renderErnaehrung(p) {
+  renderFood(view, p, { finishUpdate, rerender: () => { const y = scrollY; renderErnaehrung(store.activeProfile()); scrollTo(0, y); } });
 }
 
 function route() {
@@ -597,8 +602,9 @@ function renderRoadToday(p) {
             <span><span class="tile-text">${esc(habit.text)}</span><br><span class="small muted">${esc(habit.tip)}</span></span></button>
         </div>
         ${weightTileHTML(p)}
+        ${foodTileHTML(p)}
         <button type="button" class="tile action" id="extra">${icoTile('plus', 'orange')}<span>Bewegung eintragen</span></button>
-        <a class="tile action wide" href="#/uebungen">${icoTile('zap', 'green')}<span>Übungen ansehen</span></a>
+        <a class="tile action" href="#/uebungen">${icoTile('zap', 'green')}<span>Übungen ansehen</span></a>
       </div>
       ${familyCard(p)}
     </div>`;

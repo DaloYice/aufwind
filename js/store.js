@@ -1,6 +1,7 @@
 // Lokale Datenhaltung (localStorage) mit mehreren Profilen.
 import { toKey } from './core/dates.js';
 import { normalizeRecords, addLogEntry, removeLogEntry, restoreLogEntry } from './core/records.js';
+import { emptyFood } from './core/food.js';
 
 const KEY = 'aufwind:v1';
 const listeners = new Set();
@@ -29,6 +30,11 @@ export function migrate(p) {
   p.body ??= { target: p.road?.targetWeight ?? null, milestones: [], reached: {} };
   p.body.milestones ||= [];
   p.body.reached ||= {};
+  // Ernährung (ab v0.18.0): Lebensmittel, Rezepte, Vorlagen, Tagebuch je Tag, bestätigte Ziele
+  p.food ??= emptyFood();
+  for (const k of ['foods', 'recipes', 'templates']) p.food[k] ||= [];
+  p.food.log ||= {};
+  p.food.goals ??= null;
   return normalizeRecords(p);
 }
 

@@ -1,4 +1,5 @@
 // Bereich „Körper“ › Gewicht & Maße (ab v0.17.0). Rechenlogik in js/core/body.js, hier nur Darstellung und Eingabe.
+import { bodyTabsHTML } from './food.js';
 import * as store from '../store.js';
 import { $, $$, esc, toast, undoToast, openSheet, closeSheet } from '../ui.js';
 import { trendChart, lineChart } from '../chart.js';
@@ -23,12 +24,11 @@ const wide = () => typeof matchMedia === 'function' && matchMedia('(min-width: 1
 const longDate = (d) => formatDate(d, { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 /** Seite „Körper“. ctx: { finishUpdate(p), rerender() } aus app.js. */
-export function renderBody(view, p, ctx) {
-  const tabs = [['gewicht', 'Gewicht'], ['mass', 'Maße & Werte']];
+export function renderBody(view, p, ctx, arg) {
+  tab = arg === 'mass' ? 'mass' : 'gewicht';
   view.innerHTML = `<header class="page-head"><div class="eyebrow">Körper</div><h1>${tab === 'gewicht' ? 'Gewicht' : 'Maße & Werte'}</h1></header>
-    <div class="seg-ctl" role="tablist" aria-label="Bereich">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-btab="${k}">${l}</button>`).join('')}</div>
+    ${bodyTabsHTML(tab === 'gewicht' ? 'koerper' : 'koerper/mass')}
     ${tab === 'gewicht' ? weightHTML(p) : moreHTML(p)}`;
-  $$('[data-btab]', view).forEach((b) => b.addEventListener('click', () => { tab = b.dataset.btab; ctx.rerender(); }));
   bindTips(view);
   if (tab === 'gewicht') bindWeight(view, p, ctx); else bindMore(view, p, ctx);
 }

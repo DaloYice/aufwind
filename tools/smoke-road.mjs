@@ -195,14 +195,88 @@ try {
   const last = (await state()).profiles[0].logs.weight.at(-1);
   log('Gespeichert:', JSON.stringify(last));
   await shot('r14-heute-gewicht', false);
-  await nav('#/koerper');
-  await click('[data-btab="mass"]'); await sleep(300);
+  await nav('#/koerper/mass');
+  log('Körper-Reiter:', await text('.seg-ctl'));
   await shot('r15-masse', false);
   await nav('#/mehr');
   log('Mehr:', await text('.area-list'));
   await shot('r16-mehr', false);
   await nav('#/fortschritt');
   log('Fortschritt-Reiter:', await text('.seg-ctl'));
+
+  // 6c) Ernährung (v0.18.0): Lebensmittel anlegen, eintragen, Schnelleintrag, Rezept, Vorlage, Ziel mit Untergrenze, Woche
+  await patch(`(p, day) => {
+    p.food = { foods: [
+      { id: 'fq', name: 'Magerquark', unit: 'g', per: 100, kcal: 67, protein: 12, carbs: 4, fat: 0.2, portion: { label: '1 Becher', amount: 500 }, est: false, fav: true, at: day(5) },
+      { id: 'fh', name: 'Haferflocken', unit: 'g', per: 100, kcal: 370, protein: 13.5, carbs: 58.7, fat: 7, portion: null, est: false, fav: false, at: day(5) } ],
+      recipes: [], templates: [], goals: null,
+      log: Object.fromEntries([1, 2, 3, 4].map((n) => [day(n), [
+        { id: 'a' + n, meal: 'fruehstueck', name: 'Haferflocken', amount: 80, unit: 'g', foodId: 'fh', kcal: 296, protein: 10.8, carbs: 47, fat: 5.6, est: false, src: 'manual', at: day(n) },
+        { id: 'b' + n, meal: 'mittag', name: 'Kantine', kcal: 850 + n * 40, protein: 40, carbs: 90, fat: 30, est: true, src: 'estimate', at: day(n) },
+        { id: 'c' + n, meal: 'abend', name: 'Abendbrot', kcal: 900, protein: 45, carbs: 80, fat: 38, est: false, src: 'manual', at: day(n) } ]])) };
+  }`);
+  await nav('#/heute');
+  log('Ernährungs-Kachel:', await text('a.tile[href="#/ernaehrung"]'));
+  await nav('#/ernaehrung');
+  log('Ernährung leer heute:', await text('.food-hero'));
+  log('Wie gestern:', await text('[data-repeat="fruehstueck"]'));
+  await click('[data-repeat="fruehstueck"]'); await sleep(400);
+  await click('[data-add="mittag"]'); await sleep(300);
+  log('Zuletzt-Liste:', await text('.pick-body'));
+  await click('[data-ptab="foods"]'); await sleep(200);
+  await click('[data-pick="food:fq"]'); await sleep(200);
+  await click('[data-portion="500"]'); await sleep(100);
+  log('Vorschau Quark:', await text('#am-prev'));
+  await click('#am-form button[type="submit"]'); await sleep(400);
+  await click('[data-add="snack"]'); await sleep(300);
+  await click('[data-ptab="quick"]'); await sleep(200);
+  await click('#ps-quick button[type="submit"]'); await sleep(100);
+  log('Schnell leer:', await text('#q-err'));
+  await fill('#q-name', 'Riegel'); await fill('#q-kcal', '210'); await fill('#q-p', '8');
+  await click('#ps-quick button[type="submit"]'); await sleep(400);
+  await click('[data-gl="1"]'); await sleep(200); await click('[data-gl="1"]'); await sleep(200);
+  log('Tag:', await text('.food-hero'));
+  log('Makros:', await text('.macro-strip'));
+  log('Trinken:', await text('.water-panel .row'));
+  // eigenes Lebensmittel mit unplausiblen Werten
+  await ev(`document.querySelectorAll('details.panel')[0].open = true`);
+  await click('#lib-food'); await sleep(300);
+  await fill('#ff-name', 'Testriegel'); await fill('#ff-kcal', '400'); await fill('#ff-p', '60'); await fill('#ff-c', '50');
+  await click('#ff button[type="submit"]'); await sleep(100);
+  log('Lebensmittel-Prüfung:', await text('#ff-err'));
+  await fill('#ff-p', '20');
+  await click('#ff button[type="submit"]'); await sleep(400);
+  // Rezept
+  await ev(`document.querySelectorAll('details.panel')[1].open = true`);
+  await click('#lib-recipe'); await sleep(300);
+  await fill('#rf-name', 'Porridge');
+  await click('#rf-add'); await sleep(200);
+  log('Rezept-Summe:', await text('#rf p.num'));
+  await click('#rf button[type="submit"]'); await sleep(400);
+  // Vorlage
+  await click('[data-tpl="mittag"]'); await sleep(300);
+  await click('#tp-form button[type="submit"]'); await sleep(400);
+  // Ziel: Vorschlag, Untergrenze, Bestätigung
+  await click('#g-edit'); await sleep(300);
+  await click('[data-sex="m"]'); await sleep(200);
+  log('Schätzung:', await text('.est-box'));
+  log('Vorschlag kcal:', await ev(`document.querySelector('#gf-kcal').value`));
+  await fill('#gf-kcal', '1300');
+  await click('#gf button[type="submit"]'); await sleep(200);
+  log('Untergrenze:', await text('#gf-err'));
+  await fill('#gf-kcal', '2600');
+  await click('#gf button[type="submit"]'); await sleep(400);
+  log('Woche:', await text('.trend-lines'));
+  log('Ziel:', await text('#g-edit')?.then ? await text('#g-edit') : '');
+  const fs = (await state()).profiles[0].food;
+  log('Gespeichert:', JSON.stringify({ foods: fs.foods.length, recipes: fs.recipes.length, templates: fs.templates.length, today: Object.values(fs.log).at(-1)?.length, goal: fs.goals?.kcal }));
+  await shot('r17-ernaehrung');
+  await click('[data-add="abend"]'); await sleep(300);
+  await click('[data-ptab="recent"]'); await sleep(200);
+  await shot('r18-hinzufuegen', false);
+  await ev(`document.querySelector('[data-close]').click()`); await sleep(300);
+  await click('#d-prev'); await sleep(300);
+  log('Gestern:', await text('.day-nav'));
 
   // 7) Profil: Road-Bereich + beenden
   await patch(`(p) => { p.checkins = {}; }`);
