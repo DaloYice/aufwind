@@ -458,6 +458,53 @@ try {
     await shot('r31-muskelkarte');
   }
 
+  // 6h) Statistik, Berichte, Meilensteine (v0.23.0)
+  {
+    await patch(`(p, day) => {
+      p.checkins = { ...(p.checkins || {}), [day(3)]: { kind: 'road', sleepH: 7.5, readiness: 85 }, [day(9)]: { kind: 'road', sleepH: 6, readiness: 65 } };
+      p.logs ||= {}; p.logs.weight = [{ date: day(40), value: 104.2 }, { date: day(25), value: 103.1 }, { date: day(12), value: 102.4 }, { date: day(2), value: 101.6 }];
+      p.exLog = { ...(p.exLog || {}), wandliegestuetz: [{ date: day(30), best: 8 }, { date: day(14), best: 10 }, { date: day(4), best: 12 }] };
+      p.diary = { ...(p.diary || {}), [day(6)]: { success: 'Erstmals 3 × 5 Minuten am Stück gelaufen', at: new Date().toISOString() } };
+      for (let i = 1; i <= 40; i += 3) p.sessions.push({ id: 'st' + i, date: day(i), slot: i % 2 ? 'morning' : 'extra', cats: { kraft: 600 }, durationSec: (10 + (i % 4) * 8) * 60, feedback: 'passt' });
+    }`);
+    await nav('#/statistik');
+    log('Statistik:', (await ev(`document.querySelector('.kpi-strip')?.textContent.replace(/\\s+/g, ' ').trim()`)));
+    await click('[data-n="90"]'); await sleep(300);
+    await ev(`document.querySelector('#st-cmp').click()`); await sleep(400);
+    log('Vergleich:', (await ev(`[...document.querySelectorAll('.kpi-strip em.dl')].map((x) => x.textContent).join(' | ')`)) || '–');
+    log('Sportarten:', (await ev(`[...document.querySelectorAll('.st-legend li')].map((x) => x.textContent.replace(/\\s+/g, ' ').trim()).join(' | ')`)));
+    log('Heatmap-Tage:', await ev(`document.querySelectorAll('.hm-chart rect').length`), 'mit Training:', await ev(`document.querySelectorAll('.hm-chart rect:not(.l0)').length`));
+    log('Gewicht:', (await ev(`[...document.querySelectorAll('.panel')].find((x) => x.querySelector('h2')?.textContent === 'Körpergewicht')?.querySelector('p')?.textContent.replace(/\\s+/g, ' ')`)));
+    await shot('r32-statistik');
+    await click('[data-n="eigen"]'); await sleep(300);
+    log('Eigener Zeitraum Felder:', await ev(`!!document.querySelector('#st-from') && !!document.querySelector('#st-to')`));
+    await nav('#/statistik/berichte');
+    log('Bericht Woche:', (await ev(`document.querySelector('.rp-head h2')?.textContent`)), '·', (await ev(`[...document.querySelectorAll('.rp-sec h3')].map((x) => x.textContent).join(', ')`)));
+    await click('#r-prev'); await sleep(300);
+    log('Eine Woche zurück:', await text('.rp-head h2'));
+    await click('[data-rk="monat"]'); await sleep(400);
+    log('Monatsbericht:', await text('.rp-head h2'), '· Empfehlung:', (await ev(`[...document.querySelectorAll('.rp-sec')].at(-1).textContent.replace(/\\s+/g, ' ').trim().slice(0, 160)`)));
+    await shot('r33-bericht-monat');
+    await click('[data-rk="jahr"]'); await sleep(400);
+    log('Jahresbericht:', await text('.rp-head h2'), '· Heatmap:', await ev(`!!document.querySelector('.report .hm-chart')`), '· Highlights:', (await ev(`[...document.querySelectorAll('.report p')].find((x) => /Highlights/.test(x.textContent))?.textContent.slice(0, 90)`)) || '–');
+    // Drucken: print() abfangen, Druckansicht als PDF erzeugen
+    await ev(`window.print = () => { window.__printed = true; }`);
+    await click('#r-print'); await sleep(200);
+    log('Druck ausgelöst:', await ev(`window.__printed === true && document.body.classList.contains('printing')`));
+    await send('Emulation.setEmulatedMedia', { media: 'print' });
+    log('Im Druck ausgeblendet:', await ev(`[...document.querySelectorAll('#sidenav, #tabbar, .no-print')].every((x) => getComputedStyle(x).display === 'none')`));
+    await shot('r34-bericht-druck');
+    const pdf = await send('Page.printToPDF', { printBackground: true, paperWidth: 8.27, paperHeight: 11.69 });
+    if (pdf.result?.data || pdf.data) { const b = Buffer.from(pdf.result?.data || pdf.data, 'base64'); writeFileSync(join(out, 'r34-bericht-jahr.pdf'), b); log('PDF:', Math.round(b.length / 1024), 'KB'); } else log('PDF: nicht erzeugt', JSON.stringify(pdf).slice(0, 200));
+    await send('Emulation.setEmulatedMedia', { media: '' });
+    await ev(`dispatchEvent(new Event('afterprint'))`);
+    log('Nach Druck zurück:', await ev(`!document.body.classList.contains('printing')`));
+    await nav('#/statistik/meilensteine');
+    log('Meilensteine:', (await ev(`[...document.querySelectorAll('.ms-list li')].map((x) => (x.classList.contains('done') ? '✓ ' : '○ ') + x.querySelector('b').textContent).join(' | ')`)));
+    log('Chronik-Einträge:', await ev(`document.querySelectorAll('.st-timeline li').length`));
+    await shot('r35-meilensteine');
+  }
+
   // 7) Profil: Road-Bereich + beenden
   await patch(`(p) => { p.checkins = {}; }`);
   await nav('#/profil');

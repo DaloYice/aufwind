@@ -50,7 +50,7 @@ export function seriesChart(points, { fmt = (v) => de(v), unit = '', invert = fa
 }
 
 /** Säulen je Woche. */
-function weekBars(weeks, key, { unit = 'min', w = 360, h = 140 } = {}) {
+export function weekBars(weeks, key, { unit = 'min', w = 360, h = 140 } = {}) {
   const max = Math.max(1, ...weeks.map((x) => x[key]));
   const pad = { l: 8, r: 8, t: 14, b: 22 };
   const slot = (w - pad.l - pad.r) / weeks.length;

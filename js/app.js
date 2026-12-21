@@ -30,10 +30,11 @@ import { renderImport, metricLine } from './views/import.js';
 import { renderRolle, renderLauf, renderEinheit } from './views/endurance.js';
 import { walkRunOf } from './core/endurance.js';
 import { renderJournal } from './views/journal.js';
+import { renderStats } from './views/stats.js';
 import { SPORT_TYPE } from './core/importers.js';
 import { startReminders, enableNotifications, notifySupported, pushSupport, pushActive, enablePush, disablePush, syncPush, reportDone } from './reminders.js';
 
-const VERSION = '0.22.0';
+const VERSION = '0.23.0';
 const SLOT_NAMES = { morning: 'Morgen-Challenge', evening: 'Abend-Challenge', program: 'Programm', extra: 'Andere Bewegung', custom: 'Training nach Wunsch', road: 'Road to 5K' };
 const view = $('#view');
 const tabbar = $('#tabbar');
@@ -123,8 +124,8 @@ function updateGoButton() {
 $('#tab-go')?.addEventListener('click', () => { haptic(10); goNow(); });
 
 // ---------- Router ----------
-const routes = { heute: renderToday, uebungen: renderLibrary, welt: renderWorld, fortschritt: renderProgress, profil: renderProfile, neu: renderOnboarding, koerper: renderKoerper, ernaehrung: renderErnaehrung, kalender: renderKalender, import: renderImporte, rolle: renderAusdauer, lauf: renderAusdauer, einheit: renderAusdauer, tagebuch: renderTagebuch, mehr: renderMore };
-const TAB_OF = { welt: 'uebungen', fortschritt: 'mehr', profil: 'mehr', ernaehrung: 'koerper', kalender: 'uebungen', import: 'mehr', rolle: 'uebungen', lauf: 'uebungen', einheit: 'uebungen', tagebuch: 'koerper' };
+const routes = { heute: renderToday, uebungen: renderLibrary, welt: renderWorld, fortschritt: renderProgress, profil: renderProfile, neu: renderOnboarding, koerper: renderKoerper, ernaehrung: renderErnaehrung, kalender: renderKalender, import: renderImporte, rolle: renderAusdauer, lauf: renderAusdauer, einheit: renderAusdauer, tagebuch: renderTagebuch, statistik: renderStatistik, mehr: renderMore };
+const TAB_OF = { welt: 'uebungen', fortschritt: 'mehr', profil: 'mehr', ernaehrung: 'koerper', kalender: 'uebungen', import: 'mehr', rolle: 'uebungen', lauf: 'uebungen', einheit: 'uebungen', tagebuch: 'koerper', statistik: 'mehr' };
 
 // ---------- Navigation (ab v0.17.0) ----------
 // Handy: Tabbar Heute · Training · Start · Körper · Mehr. PC (ab 1000 px): Seitenleiste mit denselben Gruppen.
@@ -133,7 +134,7 @@ const NAV = [
   { group: 'Heute', items: [['heute', 'Übersicht', 'sun']] },
   { group: 'Training', items: [['uebungen', 'Training & Übungen', 'dumbbell'], ['kalender', 'Kalender', 'calendar'], ['rolle', 'Rolle', 'bike'], ['lauf', 'Laufen', 'run']] },
   { group: 'Körper', items: [['koerper', 'Gewicht & Maße', 'scale'], ['ernaehrung', 'Ernährung', 'leaf'], ['tagebuch', 'Tagebuch', 'heart']] },
-  { group: 'Auswertung', items: [['fortschritt', 'Fortschritt', 'chart']] },
+  { group: 'Auswertung', items: [['statistik', 'Statistik & Berichte', 'chart'], ['fortschritt', 'Fortschritt', 'flame']] },
   { group: 'Konto', items: [['import', 'Import', 'download'], ['profil', 'Profil & Einstellungen', 'user']] },
 ];
 function renderSidenav(active) {
@@ -155,7 +156,8 @@ function renderMore(p) {
     ['kalender', 'Kalender', 'Tag, Woche, Monat, Jahr · verschieben, Urlaub/krank, eigene Termine, Export', 'calendar'],
     ['rolle', 'Rolle', 'Fahrten, Watt und Puls im Vergleich, FTP-Zonen, Zwift-Workouts', 'bike'],
     ['lauf', 'Laufen', 'Geh-Lauf-Timer, Pace, Laufanteil, Bestwerte, Schuhe', 'run'],
-    ['fortschritt', 'Fortschritt', 'Wochenübersicht, Einheiten, Bestwerte und Abzeichen', 'chart'],
+    ['statistik', 'Statistik & Berichte', 'Zeiträume und Vergleich, Kalender-Heatmap, Wochen-, Monats- und Jahresbericht als PDF, Meilensteine', 'chart'],
+    ['fortschritt', 'Fortschritt', 'Wochenübersicht, Einheiten, Bestwerte und Abzeichen', 'flame'],
     ['koerper', 'Gewicht & Maße', 'Gewicht mit 7-Tage-Schnitt, Zwischenziele, Bauchumfang und weitere Werte', 'scale'],
     ['ernaehrung', 'Ernährung & Trinken', 'Mahlzeiten, eigene Lebensmittel und Rezepte, Makros, Wochenübersicht', 'leaf'],
     ['tagebuch', 'Tagebuch & Beschwerden', 'Tagesform, Notizen, Beschwerdekarte mit Verlauf, Muskelkarte', 'heart'],
@@ -171,6 +173,10 @@ function renderMore(p) {
 
 function renderKoerper(p, arg) {
   renderBody(view, p, { finishUpdate, rerender: () => { const y = scrollY; renderKoerper(store.activeProfile(), arg); scrollTo(0, y); } }, arg);
+}
+const statistikState = {};
+function renderStatistik(p, arg) {
+  renderStats(view, p, { finishUpdate, state: statistikState, rerender: () => { const y = scrollY; renderStatistik(store.activeProfile(), arg); scrollTo(0, y); } }, arg);
 }
 const tagebuchState = {};
 function renderTagebuch(p, arg) {

@@ -1487,3 +1487,66 @@ a.road-week:focus-visible { outline: 3px solid var(--primary); outline-offset: 3
 fieldset.field { border: 0; padding: 0; margin: 0 0 var(--s4); min-width: 0; }
 fieldset.field > legend { padding: 0; margin-bottom: var(--s2); font-weight: 650; font-size: var(--t-sm); }
 .day-nav #j-prev svg { transform: rotate(180deg); }
+
+/* ---------- v0.23.0: Statistik, Berichte, Meilensteine ---------- */
+.st-custom { display: flex; gap: var(--s3); flex-wrap: wrap; margin: var(--s3) 0; }
+.st-custom .field { flex: 1 1 140px; }
+.kpi-strip .dl, .e-vals .dl, .report .dl { font-style: normal; font-size: var(--t-sm); color: var(--muted); white-space: nowrap; }
+.dl.up { color: var(--ok); } .dl.down { color: var(--accent-ink); }
+.st-ringrow { display: flex; align-items: center; gap: var(--s5); flex-wrap: wrap; }
+.st-ring { width: 148px; height: 148px; flex: none; }
+.st-ring-bg { fill: none; stroke: var(--line); stroke-width: 14; }
+.st-ring-seg { fill: none; stroke-width: 14; }
+.st-ring-c { font-size: 15px; font-weight: 750; fill: var(--text); font-variant-numeric: tabular-nums; }
+.st-ring-s { font-size: 9.5px; fill: var(--muted); }
+.st-legend { list-style: none; margin: 0; padding: 0; flex: 1 1 200px; display: grid; gap: 6px; }
+.st-legend li { display: grid; grid-template-columns: 12px 1fr auto; gap: var(--s2); align-items: center; font-size: var(--t-sm); }
+.st-legend i { width: 12px; height: 12px; border-radius: 3px; background: currentColor; }
+.st-legend b { font-variant-numeric: tabular-nums; }
+/* Sportarten und Planstatus: Farbe einmal festlegen, für Ring (stroke) und Legende (color) */
+.sk1 { --c: var(--sky); } .sk2 { --c: var(--accent); } .sk3 { --c: var(--cat-ausdauer); } .sk4 { --c: var(--cat-kraft); }
+.sk5 { --c: var(--cat-mobil); } .sk6 { --c: var(--cat-balance); } .sk7 { --c: var(--cat-entspannung); } .sk8 { --c: var(--muted); }
+.ps-ok { --c: var(--ok); } .ps-mid { --c: var(--accent); } .ps-miss { --c: var(--danger); } .ps-rest { --c: var(--sky); } .ps-sick { --c: var(--muted); }
+.st-ring-seg { stroke: var(--c, var(--muted)); }
+.st-legend i { color: var(--c); }
+.hm-wrap { overflow-x: auto; }
+.hm-chart { width: 100%; height: auto; display: block; }
+.hm-chart .lbl { font-size: 7px; fill: var(--muted); }
+.hm, .hmk { fill: var(--line); background: var(--line); }
+.hm.l1, .hmk.l1 { fill: color-mix(in srgb, var(--primary) 30%, var(--surface)); background: color-mix(in srgb, var(--primary) 30%, var(--surface)); }
+.hm.l2, .hmk.l2 { fill: color-mix(in srgb, var(--primary) 55%, var(--surface)); background: color-mix(in srgb, var(--primary) 55%, var(--surface)); }
+.hm.l3, .hmk.l3 { fill: color-mix(in srgb, var(--primary) 78%, var(--surface)); background: color-mix(in srgb, var(--primary) 78%, var(--surface)); }
+.hm.l4, .hmk.l4 { fill: var(--primary); background: var(--primary); }
+.hmk { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.st-timeline { list-style: none; margin: 0; padding: 0 0 0 var(--s4); border-left: 2px solid var(--line); display: grid; gap: var(--s3); }
+.st-timeline li { position: relative; font-size: var(--t-sm); }
+.st-timeline li::before { content: ''; position: absolute; left: calc(-1 * var(--s4) - 6px); top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); }
+.st-timeline li.ch-meilenstein::before, .st-timeline li.ch-wettkampf::before { background: var(--primary); border-color: var(--primary); }
+.st-timeline li.ch-bestwert::before { border-color: var(--accent); }
+.ch-month { font-size: var(--t-sm); color: var(--muted); margin: var(--s4) 0 var(--s2); text-transform: none; }
+.ch-month:first-child { margin-top: 0; }
+.ms-list { list-style: none; margin: 0 0 var(--s3); padding: 0; display: grid; gap: var(--s3); }
+.ms-list li { display: flex; gap: var(--s3); align-items: flex-start; color: var(--muted); }
+.ms-list li b { color: var(--text); font-weight: 600; }
+.ms-list li.done b { font-weight: 700; }
+.ms-mark { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; }
+.ms-mark svg { width: 14px; height: 14px; }
+.ms-list li.done .ms-mark { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.day-nav #r-prev svg { transform: rotate(180deg); }
+.report { background: var(--surface); border-radius: var(--r-lg, 14px); padding: var(--s5); margin-top: var(--s4); }
+.rp-head { border-bottom: 2px solid var(--text); padding-bottom: var(--s3); margin-bottom: var(--s4); }
+.rp-brand { font-size: var(--t-sm); font-weight: 700; color: var(--primary-text); letter-spacing: .02em; }
+.rp-head h2 { margin: 2px 0 4px; font-size: 1.6rem; }
+.rp-sec { border-top: 1px solid var(--line); padding-top: var(--s4); margin-top: var(--s4); break-inside: avoid; }
+.rp-sec h3 { font-size: 1rem; margin: 0 0 var(--s3); }
+.rp-foot { border-top: 1px solid var(--line); padding-top: var(--s3); margin-top: var(--s5); }
+
+@media print {
+  @page { size: A4; margin: 14mm; }
+  :root, html, body { --bg: #fff; --surface: #fff; --text: #1c1d20; --muted: #555; --line: #d8d3ca; --ok: #2f8a43; --danger: #c8372b; --accent: #d9771f; --accent-ink: #9a4f0c; --sky: #3f6d9e; background: #fff !important; color: #1c1d20; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-shadow: none !important; }
+  body.printing #sidenav, body.printing #tabbar, body.printing #tab-go, body.printing #toast, body.printing #overlay, body.printing .no-print { display: none !important; }
+  body.printing .view { margin: 0 !important; padding: 0 !important; max-width: none !important; }
+  body.printing .report { padding: 0; margin: 0; border-radius: 0; }
+  body.printing .kpi-strip { break-inside: avoid; }
+}
