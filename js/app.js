@@ -29,10 +29,11 @@ import * as cal from './core/calendar.js';
 import { renderImport, metricLine } from './views/import.js';
 import { renderRolle, renderLauf, renderEinheit } from './views/endurance.js';
 import { walkRunOf } from './core/endurance.js';
+import { renderJournal } from './views/journal.js';
 import { SPORT_TYPE } from './core/importers.js';
 import { startReminders, enableNotifications, notifySupported, pushSupport, pushActive, enablePush, disablePush, syncPush, reportDone } from './reminders.js';
 
-const VERSION = '0.21.0';
+const VERSION = '0.22.0';
 const SLOT_NAMES = { morning: 'Morgen-Challenge', evening: 'Abend-Challenge', program: 'Programm', extra: 'Andere Bewegung', custom: 'Training nach Wunsch', road: 'Road to 5K' };
 const view = $('#view');
 const tabbar = $('#tabbar');
@@ -122,8 +123,8 @@ function updateGoButton() {
 $('#tab-go')?.addEventListener('click', () => { haptic(10); goNow(); });
 
 // ---------- Router ----------
-const routes = { heute: renderToday, uebungen: renderLibrary, welt: renderWorld, fortschritt: renderProgress, profil: renderProfile, neu: renderOnboarding, koerper: renderKoerper, ernaehrung: renderErnaehrung, kalender: renderKalender, import: renderImporte, rolle: renderAusdauer, lauf: renderAusdauer, einheit: renderAusdauer, mehr: renderMore };
-const TAB_OF = { welt: 'uebungen', fortschritt: 'mehr', profil: 'mehr', ernaehrung: 'koerper', kalender: 'uebungen', import: 'mehr', rolle: 'uebungen', lauf: 'uebungen', einheit: 'uebungen' };
+const routes = { heute: renderToday, uebungen: renderLibrary, welt: renderWorld, fortschritt: renderProgress, profil: renderProfile, neu: renderOnboarding, koerper: renderKoerper, ernaehrung: renderErnaehrung, kalender: renderKalender, import: renderImporte, rolle: renderAusdauer, lauf: renderAusdauer, einheit: renderAusdauer, tagebuch: renderTagebuch, mehr: renderMore };
+const TAB_OF = { welt: 'uebungen', fortschritt: 'mehr', profil: 'mehr', ernaehrung: 'koerper', kalender: 'uebungen', import: 'mehr', rolle: 'uebungen', lauf: 'uebungen', einheit: 'uebungen', tagebuch: 'koerper' };
 
 // ---------- Navigation (ab v0.17.0) ----------
 // Handy: Tabbar Heute · Training · Start · Körper · Mehr. PC (ab 1000 px): Seitenleiste mit denselben Gruppen.
@@ -131,7 +132,7 @@ const TAB_OF = { welt: 'uebungen', fortschritt: 'mehr', profil: 'mehr', ernaehru
 const NAV = [
   { group: 'Heute', items: [['heute', 'Übersicht', 'sun']] },
   { group: 'Training', items: [['uebungen', 'Training & Übungen', 'dumbbell'], ['kalender', 'Kalender', 'calendar'], ['rolle', 'Rolle', 'bike'], ['lauf', 'Laufen', 'run']] },
-  { group: 'Körper', items: [['koerper', 'Gewicht & Maße', 'scale'], ['ernaehrung', 'Ernährung', 'leaf']] },
+  { group: 'Körper', items: [['koerper', 'Gewicht & Maße', 'scale'], ['ernaehrung', 'Ernährung', 'leaf'], ['tagebuch', 'Tagebuch', 'heart']] },
   { group: 'Auswertung', items: [['fortschritt', 'Fortschritt', 'chart']] },
   { group: 'Konto', items: [['import', 'Import', 'download'], ['profil', 'Profil & Einstellungen', 'user']] },
 ];
@@ -157,6 +158,7 @@ function renderMore(p) {
     ['fortschritt', 'Fortschritt', 'Wochenübersicht, Einheiten, Bestwerte und Abzeichen', 'chart'],
     ['koerper', 'Gewicht & Maße', 'Gewicht mit 7-Tage-Schnitt, Zwischenziele, Bauchumfang und weitere Werte', 'scale'],
     ['ernaehrung', 'Ernährung & Trinken', 'Mahlzeiten, eigene Lebensmittel und Rezepte, Makros, Wochenübersicht', 'leaf'],
+    ['tagebuch', 'Tagebuch & Beschwerden', 'Tagesform, Notizen, Beschwerdekarte mit Verlauf, Muskelkarte', 'heart'],
     ['import', 'Import', 'Strava-Dateien und -Export (FIT, TCX, GPX, CSV, ZIP) – lokal, mit Vorschau', 'download'],
     ['profil', 'Profil & Einstellungen', 'Persönliche Angaben, Erinnerungen, Darstellung, Geräte-Abgleich, Sicherung', 'user'],
   ];
@@ -169,6 +171,10 @@ function renderMore(p) {
 
 function renderKoerper(p, arg) {
   renderBody(view, p, { finishUpdate, rerender: () => { const y = scrollY; renderKoerper(store.activeProfile(), arg); scrollTo(0, y); } }, arg);
+}
+const tagebuchState = {};
+function renderTagebuch(p, arg) {
+  renderJournal(view, p, { finishUpdate, state: tagebuchState, rerender: () => { const y = scrollY; renderTagebuch(store.activeProfile(), arg); scrollTo(0, y); } }, arg);
 }
 const ausdauerState = {};
 function renderAusdauer(p, arg) {
@@ -686,7 +692,7 @@ function startRoadSession(p, { long = false } = {}) {
     });
     finishUpdate(p);
     renderToday(p);
-    if (res.issue) toast('Notiert: Beschwerden. Die nächste Einheit wird vorsichtiger. Wenn es nicht abklingt oder stärker wird, lass es ärztlich oder physiotherapeutisch abklären.', 6000);
+    if (res.issue) toast('Notiert: Beschwerden. Die nächste Einheit wird vorsichtiger. Wo genau? Trag es in der Beschwerdekarte ein.', 8000, { label: 'Eintragen', fn: () => { location.hash = '#/tagebuch/beschwerden'; } });
     else if (res.hurt?.length) toast(`Gespeichert. ${res.hurt.map((id) => byId[id].name).join(', ')} hast du wegen Beschwerden weggelassen – trag das morgen im Check ein, falls es noch zwickt.`, 5000);
     else if (res.partial) toast('Gespeichert. Nachholen musst du nichts – morgen geht es nach Plan weiter.', 3800);
     else feedbackToast(res.feedback);

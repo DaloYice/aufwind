@@ -1455,3 +1455,35 @@ a.road-week:focus-visible { outline: 3px solid var(--primary); outline-offset: 3
 .chart.e-chart { max-width: 600px; }
 .e-stream { max-width: 600px; }
 @media (min-width: 1100px) { #u-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s5); } #u-charts > h3, #u-charts > ul, #u-charts > p { grid-column: 1 / -1; } }
+
+/* ---------- v0.22.0: Tagebuch, Beschwerdekarte, Muskelkarte ---------- */
+.bodymaps { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); max-width: 520px; margin: 0 auto; }
+.bodymap { margin: 0; text-align: center; }
+.bodymap svg { width: 100%; height: auto; display: block; }
+.bm-sil { fill: var(--surface-2); stroke: var(--line); stroke-width: 1; }
+.bm-r, .bm-m { stroke: var(--surface); stroke-width: 1; }
+.bm-r { cursor: pointer; fill: color-mix(in srgb, var(--muted) 30%, var(--surface-2)); stroke: color-mix(in srgb, var(--muted) 55%, transparent); transition: fill .15s; }
+.bm-r:hover, .bm-r:focus-visible { fill: var(--sky); outline: none; }
+.bm-r:focus-visible { stroke: var(--text); stroke-width: 2; }
+.bm-r.lv1 { fill: color-mix(in srgb, var(--accent) 55%, var(--surface-2)); }
+.bm-r.lv2 { fill: var(--accent); }
+.bm-r.lv3 { fill: var(--danger); }
+.bm-m.mv0 { fill: var(--surface-3); opacity: .7; }
+.bm-m.mv1 { fill: color-mix(in srgb, var(--viz-1) 35%, var(--surface-2)); }
+.bm-m.mv2 { fill: color-mix(in srgb, var(--viz-1) 68%, var(--surface-2)); }
+.bm-m.mv3 { fill: var(--viz-1); }
+.bm-legend { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); justify-content: center; margin-top: var(--s3); color: var(--muted); }
+.bm-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.bm-legend i.lv0, .bm-legend i.mv0 { background: var(--surface-3); }
+.bm-legend i.lv1 { background: color-mix(in srgb, var(--accent) 55%, var(--surface-2)); }
+.bm-legend i.lv2 { background: var(--accent); }
+.bm-legend i.lv3 { background: var(--danger); }
+.bm-legend i.mv1 { background: color-mix(in srgb, var(--viz-1) 35%, var(--surface-2)); }
+.bm-legend i.mv2 { background: color-mix(in srgb, var(--viz-1) 68%, var(--surface-2)); }
+.bm-legend i.mv3 { background: var(--viz-1); }
+.link-row { display: grid; gap: 2px; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; width: 100%; }
+.link-row:hover b { text-decoration: underline; }
+.panel textarea { width: 100%; resize: vertical; }
+fieldset.field { border: 0; padding: 0; margin: 0 0 var(--s4); min-width: 0; }
+fieldset.field > legend { padding: 0; margin-bottom: var(--s2); font-weight: 650; font-size: var(--t-sm); }
+.day-nav #j-prev svg { transform: rotate(180deg); }

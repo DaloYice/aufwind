@@ -8,10 +8,12 @@ export const STRAIN = {
   schulter: ['bodenliegestuetz', 'bodenplank', 'seitstuetz', 'wandliegestuetz', 'tischliegestuetz', 'tischplank', 'schulterkreisen', 'boxensitzend', 'schattenboxen', 'stepjack', 'brustdehnung', 'bergsteiger', 'diamantliegestuetz', 'pikeliegestuetz', 'archerliegestuetz', 'stuhldips', 'schultertippen', 'burpee', 'bergsteigerboden', 'kh_druecken', 'haengen', 'negativklimmzug', 'klimmzug', 'kniehebenhaengend', 'band_pullapart', 'armschwung'],
   // ab v0.14.0: Wade (frühere Wadenverletzung, Road to 5K)
   wade: ['fersenheben', 'wadenhalten', 'wadeneinbein', 'wadenexzentrisch', 'soleussitzend', 'pogo', 'joggen', 'treppe', 'stepjack', 'hampelmann', 'kniehebenlauf', 'burpee', 'sprungkniebeuge', 'skater', 'sprungausfall', 'hocksprung', 'einbeinstand', 'marschstehend'],
+  // ab v0.22.0: Fuß, Sprunggelenk, Schienbein (Beschwerdekarte)
+  fuss: ['joggen', 'pogo', 'hampelmann', 'kniehebenlauf', 'burpee', 'sprungkniebeuge', 'skater', 'sprungausfall', 'hocksprung', 'stepjack', 'treppe', 'wadeneinbein', 'wadenexzentrisch'],
   handgelenk: ['bodenliegestuetz', 'wandliegestuetz', 'tischliegestuetz', 'tischplank', 'vierfuessler', 'bergsteiger', 'diamantliegestuetz', 'pikeliegestuetz', 'archerliegestuetz', 'schultertippen', 'burpee', 'bergsteigerboden', 'stuhldips'],
 };
 
-export const PAIN_LABELS = { knie: 'Knie', huefte: 'Hüfte', ruecken: 'Rücken', schulter: 'Schulter', handgelenk: 'Handgelenk', wade: 'Wade' };
+export const PAIN_LABELS = { knie: 'Knie', huefte: 'Hüfte', ruecken: 'Rücken', schulter: 'Schulter', handgelenk: 'Handgelenk', wade: 'Wade', fuss: 'Fuß / Sprunggelenk' };
 
 /**
  * Fokus für Wunsch-Workouts. Entweder feste Übungsliste (ids) oder Bereiche (cats).

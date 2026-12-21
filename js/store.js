@@ -41,6 +41,9 @@ export function migrate(p) {
   p.imports ||= [];
   // Laufschuhe (ab v0.21.0): { id, name, since, retired, at }
   p.shoes ||= [];
+  // Tagebuch je Tag und Beschwerdekarte (ab v0.22.0)
+  p.diary ||= {};
+  p.pains ||= [];
   for (const k of ['foods', 'recipes', 'templates']) p.food[k] ||= [];
   p.food.log ||= {};
   p.food.goals ??= null;

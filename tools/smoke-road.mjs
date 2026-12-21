@@ -423,6 +423,41 @@ try {
     await shot('r28-lauf');
   }
 
+  // 6g) Tagebuch, Beschwerdekarte, Muskelkarte (v0.22.0)
+  {
+    await nav('#/tagebuch');
+    await click('[data-scale="form"][data-v="4"]'); await click('[data-scale="motivation"][data-v="5"]');
+    await fill('#j-note', 'Rolle lief gut, Wade ruhig.'); await fill('#j-success', '25 Minuten am Stück');
+    await click('#j-save'); await sleep(400);
+    log('Tagebuch:', JSON.stringify((await state()).profiles[0].diary));
+    await shot('r29-tagebuch');
+    await patch(`(p, day) => {
+      p.pains = [
+        { id: 'pa', date: day(10), region: 'wade_l', intensity: 2, when: 'nach', at: new Date().toISOString() },
+        { id: 'pb', date: day(5), region: 'wade_l', intensity: 4, when: 'nach', duration: 'stunden', at: new Date().toISOString() },
+      ];
+    }`);
+    await nav('#/tagebuch/beschwerden');
+    log('Regionen antippbar:', await ev(`document.querySelectorAll('[data-region]').length`));
+    await ev(`document.querySelector('[data-region="wade_l"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`); await sleep(400);
+    log('Sheet:', await text('.sheet h2'));
+    await ev(`(() => { const r = document.querySelector('#pn-i'); r.value = '5'; r.dispatchEvent(new Event('input')); })()`);
+    await ev(`document.querySelector('#pn-w').value = 'waehrend'`); await fill('#pn-n', 'Ziehen beim Abdruck');
+    await click('#pn-save'); await sleep(600);
+    log('Toast:', await text('#toast'));
+    log('Auffälligkeiten:', (await ev(`[...document.querySelectorAll('.panel')].find((x) => x.textContent.includes('Auffälligkeiten'))?.textContent.replace(/\\s+/g, ' ').slice(0, 330)`)));
+    log('Gefärbt:', await ev(`[...document.querySelectorAll('.bm-r')].filter((x) => !x.classList.contains('lv0')).map((x) => x.dataset.region + ':' + x.className.baseVal).join(', ')`));
+    await shot('r30-beschwerden');
+    await nav('#/heute');
+    log('Plan heute:', JSON.stringify(await ev(`import('/js/core/road.js').then((r) => { const st = JSON.parse(localStorage.getItem('aufwind:v1')); const p = st.profiles[0]; const k = new Date(); const d = k.getFullYear() + '-' + String(k.getMonth() + 1).padStart(2, '0') + '-' + String(k.getDate()).padStart(2, '0'); const s = r.safety(p, d); return { geplant: r.plannedType(p, d), typ: s.type, level: s.level, gruende: s.reasons }; })`)));
+    log('Heute nach Beschwerde:', (await ev(`document.querySelector('.road-reasons')?.textContent.replace(/\\s+/g, ' ').trim()`)) || '–');
+    await patch(`(p, day) => { p.exLog = { ...(p.exLog || {}), kh_goblet: [{ date: day(2), best: 12 }], kh_rudern: [{ date: day(2), best: 10 }], wadeneinbein: [{ date: day(1), best: 10 }], bodenplank: [{ date: day(3), best: 40 }] }; }`);
+    await nav('#/tagebuch/muskeln');
+    log('Muskelkarte:', await text('.panel .small.muted'));
+    log('Beansprucht:', (await ev(`[...document.querySelectorAll('.e-zonebars li')].slice(0, 5).map((x) => x.textContent.replace(/\\s+/g, ' ').trim()).join(' | ')`)));
+    await shot('r31-muskelkarte');
+  }
+
   // 7) Profil: Road-Bereich + beenden
   await patch(`(p) => { p.checkins = {}; }`);
   await nav('#/profil');

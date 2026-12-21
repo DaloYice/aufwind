@@ -1,5 +1,6 @@
 // Sync-Kern ohne Browser-Abhängigkeiten: Code, Verschlüsselung, Zusammenführen.
 // Läuft im Browser und in Node (WebCrypto über globalThis.crypto).
+import { mergeDiary, mergePains } from './journal.js';
 import { mergeFood } from './food.js';
 import { mergeCal } from './calendar.js';
 import { normalizeRecords, mergeRemoved, mergeSessions, mergeLogs } from './records.js';
@@ -107,6 +108,8 @@ export function mergeProfile(x, y) {
   p.logs = mergeLogs(newer.logs, older.logs, p.removedAt);
   p.food = mergeFood(newer.food, older.food, p.removedAt) || undefined;
   p.cal = mergeCal(newer.cal, older.cal, p.removedAt) || undefined;
+  p.diary = mergeDiary(newer.diary, older.diary, p.removedAt);
+  p.pains = mergePains(newer.pains, older.pains);
   // Schuhe: je ID der zuletzt geänderte Stand
   p.shoes = [...[...(newer.shoes || []), ...(older.shoes || [])].reduce((m, s) => (!m.has(s.id) || (s.at || '') > (m.get(s.id).at || '') ? m.set(s.id, s) : m), new Map()).values()];
   p.imports = unionBy(newer.imports, older.imports, (i) => i.id).map((i) => ({ ...i, undone: !!(i.undone || [...(newer.imports || []), ...(older.imports || [])].some((x) => x.id === i.id && x.undone)) }));

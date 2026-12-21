@@ -9,6 +9,7 @@ import { summarize, exerciseSeconds, hashString, rng } from './challenges.js';
 import { byId } from '../data/exercises.js';
 import { STRAIN, PAIN_LABELS } from '../data/focus.js';
 import { checkinOf } from './checkin.js';
+import { loggedPain, activePains, REGIONS as PAIN_REGIONS } from './journal.js';
 import { addDays, diffDays, fromKey } from './dates.js';
 
 export const MAX_SEC = 15 * 60;
@@ -198,7 +199,8 @@ export const AMPEL_LABEL = { gruen: 'Grün', gelb: 'Gelb', rot: 'Rot', unbekannt
  * level: ok | reduce (angepasst) | rest (heute keine Belastung) | stop (keine Belastung + Abklärung empfehlen)
  */
 export function safety(p, date, planned = plannedType(p, date)) {
-  const ci = checkinOf(p, date);
+  let ci = checkinOf(p, date);
+  const logged = loggedPain(p, date);
   const res = { type: planned, level: 'ok', avoid: new Set(), reasons: [], advice: '', light: false };
   // Kalender (ab v0.19.0): krank gemeldet → Pause; Tag nach Krankheit oder Beschwerden im letzten Training → vorsichtiger
   const days = p.cal?.days || {};
@@ -212,6 +214,12 @@ export function safety(p, date, planned = plannedType(p, date)) {
   if (days[date]?.status === 'frei') { res.type = 'ruhe'; res.reasons.push('Im Kalender als trainingsfrei eingetragen.'); return res; }
   const prevSick = days[addDays(date, -1)]?.status === 'krank';
   const lastRoad = (p.sessions || []).filter((s) => s.slot === ROAD_SLOT && s.date < date && s.date >= addDays(date, -3)).sort((a, b) => a.date.localeCompare(b.date)).at(-1);
+  // Beschwerdekarte (ab v0.22.0): Einträge von heute (starke oder anhaltende auch von gestern) zählen wie Beschwerden im Check-in
+  if (logged.entries.length) {
+    const base = ci && !ci.skipped ? ci : { kind: 'log', energy: 2 };
+    ci = { ...base, pain: [...new Set([...(base.pain || []), ...logged.regions])], acute: !!base.acute || logged.acute };
+    if (logged.acute) res.reasons.push('In der Beschwerdekarte steht eine starke Beschwerde (8/10 oder mehr).');
+  }
   if (!ci || ci.skipped) {
     if (prevSick && !['ruhe', 'wettkampf', 'regen', 'mobil'].includes(planned)) {
       res.type = planned === 'kraft' || planned === 'lauf' ? 'regen' : planned;
@@ -258,7 +266,7 @@ export function safety(p, date, planned = plannedType(p, date)) {
       res.reasons.push(`Beschwerden ${where}: alles bleibt locker, belastende Übungen fallen weg.`);
     }
     res.advice = 'Bei starken, neuen oder zunehmenden Schmerzen bitte nicht weitertrainieren und ärztlich abklären lassen.';
-  } else if (pain.length && (planned === 'lauf' || planned === 'zuegig') && pain.some((r) => r === 'knie' || r === 'huefte')) {
+  } else if (pain.length && (planned === 'lauf' || planned === 'zuegig') && pain.some((r) => r === 'knie' || r === 'huefte' || r === 'fuss')) {
     res.level = 'reduce';
     res.type = rolle ? 'rad' : 'regen';
     res.reasons.push(`Beschwerden ${pain.map((r) => PAIN_LABELS[r]).join(', ')}: heute ${TYPES[res.type].title} statt ${TYPES[planned].title}.`);
@@ -609,9 +617,12 @@ const lastRoad = (p, today, n) => p.sessions.filter((s) => s.slot === ROAD_SLOT 
 /** Tage mit Rücken- oder Wadenbeschwerden im Zeitraum (aus dem täglichen Befinden). */
 export function painDays(p, today, days, regions = KEY_REGIONS) {
   let n = 0;
+  // ab v0.22.0 zählen auch Einträge der Beschwerdekarte (Stärke > 0)
+  const logDays = new Set(activePains(p).filter((e) => e.intensity > 0 && regions.includes(PAIN_REGIONS[e.region]?.coarse)).map((e) => e.date));
   for (let i = 0; i < days; i++) {
-    const ci = checkinOf(p, addDays(today, -i));
-    if (ci && !ci.skipped && ((ci.pain || []).some((r) => regions.includes(r)) || ci.acute)) n++;
+    const d = addDays(today, -i);
+    const ci = checkinOf(p, d);
+    if ((ci && !ci.skipped && ((ci.pain || []).some((r) => regions.includes(r)) || ci.acute)) || logDays.has(d)) n++;
   }
   return n;
 }

@@ -27,13 +27,14 @@ export const enduranceTabs = (active) => `<nav class="seg-ctl" aria-label="Ausda
 
 // ---------- kleine Diagramme ----------
 /** Punkte über die Zeit; fmt formatiert Achse und Tooltip. invert: kleiner = besser (Pace) – Achse umgedreht. */
-function seriesChart(points, { fmt = (v) => de(v), unit = '', invert = false, flagged = () => false, w = 360, h = 170 } = {}) {
+export function seriesChart(points, { fmt = (v) => de(v), unit = '', invert = false, flagged = () => false, w = 360, h = 170, range = null } = {}) {
   if (!points.length) return '';
   const pad = { l: 44, r: 10, t: 12, b: 24 };
   const vals = points.map((p) => p.value);
   let min = Math.min(...vals), max = Math.max(...vals);
   if (min === max) { min -= 1; max += 1; }
   const span = max - min; const floor = Math.min(...vals) >= 0 ? 0 : -Infinity; min = Math.max(floor, min - span * 0.12); max += span * 0.12;
+  if (range) [min, max] = range; // feste Skala, z. B. Stärke 0–10
   const x = (i) => pad.l + (points.length === 1 ? (w - pad.l - pad.r) / 2 : (i / (points.length - 1)) * (w - pad.l - pad.r));
   const y = (v) => { const f = (v - min) / (max - min); return pad.t + (invert ? f : 1 - f) * (h - pad.t - pad.b); };
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join('');
