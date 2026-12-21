@@ -28,6 +28,11 @@ export const ICON = {
   play: svg('<path d="M7.5 4.8v14.4L19 12z" fill="currentColor" stroke="none"/>'),
   target: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><path d="M16 8l4.5-4.5M17.5 3.5V6.5H20.5"/>'),
   zap: svg('<path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12l1-8z"/>'),
+  scale: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 9a5.5 5.5 0 0 1 8 0l-2 2.5a2.5 2.5 0 0 0-4 0z"/>'),
+  body: svg('<circle cx="12" cy="4.5" r="2"/><path d="M5 8.5c2.3.8 4.6 1.2 7 1.2s4.7-.4 7-1.2M12 9.7V15M12 15l-3 6M12 15l3 6"/>'),
+  more: svg('<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'),
+  calendar: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+  menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
   rocket: svg('<path d="M12 15.5l-3.5-3.5c1.5-4.5 4.8-8 10.5-8.5-.5 5.7-4 9-8.5 10.5z"/><path d="M8.5 12H5l2.5-3.5h3.5M12 15.5V19l3.5-2.5V13"/><path d="M6.5 16.5c-1.2.6-2 2.2-2 3 .8 0 2.4-.8 3-2"/>'),
 };
 

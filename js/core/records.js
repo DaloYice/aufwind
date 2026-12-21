@@ -80,11 +80,18 @@ export function restoreSession(p, s) {
   p.sessions.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export function addLogEntry(p, kind, value, date) {
+/**
+ * Ein Messwert je Art und Tag. extra (ab v0.17.0, alles optional): time 'HH:MM', src (manual|import|ocr|calc|estimate),
+ * note, importId. Ohne src gilt der Wert als manuell erfasst; alte Einträge bleiben unverändert gültig.
+ */
+export function addLogEntry(p, kind, value, date, extra = {}) {
   const list = (p.logs[kind] ||= []);
+  const clean = Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined && v !== null && v !== ''));
   const existing = list.find((e) => e.date === date);
-  if (existing) Object.assign(existing, { value, at: now() });
-  else list.push({ date, value, at: now() });
+  if (existing) {
+    for (const k of ['time', 'note', 'src', 'importId']) delete existing[k];
+    Object.assign(existing, { value, ...clean, at: now() });
+  } else list.push({ date, value, ...clean, at: now() });
   list.sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -96,7 +103,8 @@ export function removeLogEntry(p, kind, date) {
 }
 
 export function restoreLogEntry(p, kind, entry) {
-  addLogEntry(p, kind, entry.value, entry.date);
+  const { date, value, at, ...extra } = entry;
+  addLogEntry(p, kind, value, date, extra);
 }
 
 // ---------- Zusammenführen (Geräte-Abgleich) ----------

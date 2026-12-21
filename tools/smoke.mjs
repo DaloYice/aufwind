@@ -167,8 +167,9 @@ try {
   await ev(`document.querySelector('.viz .hit').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 120, clientY: 400 }))`);
   log('Tooltip:', await ev(`document.querySelector('.viz-tip')?.textContent`));
   await shot('11-dashboard');
-  await click('[data-ptab="werte"]'); await sleep(200);
+  await nav('#/koerper'); // Messwerte seit v0.17.0 unter „Körper“
   await shot('12-messwerte');
+  await nav('#/fortschritt');
   await click('[data-ptab="abzeichen"]'); await sleep(200);
   await shot('13-abzeichen');
   await nav('#/profil');
@@ -218,11 +219,11 @@ try {
   await shot('25-rueckgaengig', false);
   await click('#toast button'); await sleep(300);
   log('Einheiten:', n0, '→ gelöscht', n1, '→ rückgängig', (await prof0()).sessions.length);
-  await click('[data-ptab="werte"]'); await sleep(200);
-  await click('summary'); await click('[data-del]'); await sleep(300);
+  await nav('#/koerper');
+  await click('#b-list summary'); await click('[data-del]'); await sleep(300);
   const w1 = (await prof0()).logs.weight.length;
   await click('#toast button'); await sleep(300);
-  log('Messwert gelöscht → rückgängig:', w1, '→', (await prof0()).logs.weight.length, '· Liste offen:', await ev(`document.querySelector('#log-all')?.open`));
+  log('Messwert gelöscht → rückgängig:', w1, '→', (await prof0()).logs.weight.length, '· Liste offen:', await ev(`document.querySelector('#b-list')?.open`));
 
   // 5c) v0.5.0: Gewohnheit tauschen, Profil-Schnellwechsel, Schriftgröße
   await nav('#/heute');

@@ -103,6 +103,12 @@ export function mergeProfile(x, y) {
     p.program.done = [...(p.program.done || []), ...(older.program.done || [])].filter((d, i, arr) => arr.indexOf(d) === i).sort();
   }
   p.logs = mergeLogs(newer.logs, older.logs, p.removedAt);
+  // Körper: Ziele vom neueren Stand, erreichte Zwischenziele vereinigt (frühestes Datum)
+  if (newer.body && older.body) {
+    const reached = { ...(newer.body.reached || {}) };
+    for (const [kg, d] of Object.entries(older.body.reached || {})) if (!reached[kg] || d < reached[kg]) reached[kg] = d;
+    p.body.reached = reached;
+  } else if (!newer.body && older.body) p.body = older.body;
   // Road to 5K: Einstellungen vom neueren Stand, Tests und Phasenverlauf vereinigt
   if (newer.road && older.road) {
     p.road.tests = unionBy(newer.road.tests, older.road.tests, (t) => t.id);

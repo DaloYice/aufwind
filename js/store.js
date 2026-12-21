@@ -25,6 +25,10 @@ export function migrate(p) {
   p.exLog ||= {};
   p.lastExtra ??= null;
   p.road ??= null; // Road to 5K (ab v0.14.0), siehe js/core/road.js
+  // Gewicht & Körper (ab v0.17.0): Zielgewicht, eigene Zwischenziele, Datum des Erreichens
+  p.body ??= { target: p.road?.targetWeight ?? null, milestones: [], reached: {} };
+  p.body.milestones ||= [];
+  p.body.reached ||= {};
   return normalizeRecords(p);
 }
 
@@ -108,8 +112,8 @@ export function setLevel(p, level) {
   save();
 }
 
-export function addLog(p, kind, value, date = toKey()) {
-  addLogEntry(p, kind, value, date);
+export function addLog(p, kind, value, date = toKey(), extra = {}) {
+  addLogEntry(p, kind, value, date, extra);
   save();
 }
 

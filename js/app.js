@@ -22,9 +22,10 @@ import { confetti, haptic } from './confetti.js';
 import { startSync, syncNow, syncCode, syncStatus, onSyncStatus, setupSync, joinSync, leaveSync, syncLink, qrSVG } from './sync.js';
 import { formatCode } from './core/syncdata.js';
 import { renderDashboard, bindTips } from './dashboard.js';
+import { renderBody, weightSheet, weightTileHTML } from './views/body.js';
 import { startReminders, enableNotifications, notifySupported, pushSupport, pushActive, enablePush, disablePush, syncPush, reportDone } from './reminders.js';
 
-const VERSION = '0.16.0';
+const VERSION = '0.17.0';
 const SLOT_NAMES = { morning: 'Morgen-Challenge', evening: 'Abend-Challenge', program: 'Programm', extra: 'Andere Bewegung', custom: 'Training nach Wunsch', road: 'Road to 5K' };
 const view = $('#view');
 const tabbar = $('#tabbar');
@@ -114,8 +115,49 @@ function updateGoButton() {
 $('#tab-go')?.addEventListener('click', () => { haptic(10); goNow(); });
 
 // ---------- Router ----------
-const routes = { heute: renderToday, uebungen: renderLibrary, welt: renderWorld, fortschritt: renderProgress, profil: renderProfile, neu: renderOnboarding };
-const TAB_OF = { welt: 'uebungen' };
+const routes = { heute: renderToday, uebungen: renderLibrary, welt: renderWorld, fortschritt: renderProgress, profil: renderProfile, neu: renderOnboarding, koerper: renderKoerper, mehr: renderMore };
+const TAB_OF = { welt: 'uebungen', fortschritt: 'mehr', profil: 'mehr' };
+
+// ---------- Navigation (ab v0.17.0) ----------
+// Handy: Tabbar Heute · Training · Start · Körper · Mehr. PC (ab 1000 px): Seitenleiste mit denselben Gruppen.
+// Es stehen nur Bereiche drin, die es wirklich gibt – neue kommen mit ihren Etappen dazu.
+const NAV = [
+  { group: 'Heute', items: [['heute', 'Übersicht', 'sun']] },
+  { group: 'Training', items: [['uebungen', 'Training & Übungen', 'dumbbell']] },
+  { group: 'Körper', items: [['koerper', 'Gewicht & Maße', 'scale']] },
+  { group: 'Auswertung', items: [['fortschritt', 'Fortschritt', 'chart']] },
+  { group: 'Konto', items: [['profil', 'Profil & Einstellungen', 'user']] },
+];
+function renderSidenav(active) {
+  const nav = $('#sidenav');
+  const st = store.getState().settings;
+  document.documentElement.classList.toggle('nav-mini', !!st.navMini);
+  nav.innerHTML = `<div class="sn-top"><a class="sn-brand" href="#/heute" aria-label="Aufwind – Übersicht"><img src="icons/icon.svg" alt="" width="28" height="28"><span>Aufwind</span></a>
+      <button type="button" class="icon-btn sn-toggle" id="sn-toggle" aria-label="${st.navMini ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen'}" aria-expanded="${!st.navMini}">${ICON.menu}</button></div>
+    <button type="button" class="btn sn-go" id="sn-go">${ICON.play}<span>Jetzt trainieren</span></button>
+    ${NAV.map((g) => `<div class="sn-group"><span class="sn-label">${g.group}</span>${g.items.map(([r, l, ic]) => `<a href="#/${r}" class="${r === active ? 'active' : ''}" ${r === active ? 'aria-current="page"' : ''} title="${l}">${ICON[ic]}<span>${l}</span></a>`).join('')}</div>`).join('')}`;
+  $('#sn-toggle').addEventListener('click', () => { st.navMini = !st.navMini; store.save(); renderSidenav(active); });
+  $('#sn-go').addEventListener('click', () => goNow());
+}
+
+/** „Mehr“: alle weiteren Bereiche, gruppiert. */
+function renderMore(p) {
+  const rows = [
+    ...(p.road?.active ? [['road', 'Road to 5K', 'Phasen, Kriterien, Belastungstests und Wettkampftermin', 'flag']] : []),
+    ['fortschritt', 'Fortschritt', 'Wochenübersicht, Einheiten, Bestwerte und Abzeichen', 'chart'],
+    ['koerper', 'Gewicht & Maße', 'Gewicht mit 7-Tage-Schnitt, Zwischenziele, Bauchumfang und weitere Werte', 'scale'],
+    ['profil', 'Profil & Einstellungen', 'Persönliche Angaben, Erinnerungen, Darstellung, Geräte-Abgleich, Sicherung', 'user'],
+  ];
+  view.innerHTML = `<header class="page-head"><div class="eyebrow">Mehr</div><h1>Alle Bereiche</h1></header>
+    <ul class="area-list">${rows.map(([r, t, d, ic]) => `<li><${r === 'road' ? 'button type="button" data-road' : `a href="#/${r}"`} class="area-link">${icoTile(ic, r === 'road' ? 'orange' : 'violet')}
+      <span class="grow"><b>${t}</b><span class="small muted">${d}</span></span><span aria-hidden="true" class="chev">${ICON.chevron}</span></${r === 'road' ? 'button' : 'a'}></li>`).join('')}</ul>
+    <p class="small muted" style="margin-top:24px">Aufwind ${VERSION} · Deine Daten bleiben auf diesem Gerät. Aufwind ersetzt keine ärztliche Beratung.</p>`;
+  $('[data-road]')?.addEventListener('click', () => showPhase(p));
+}
+
+function renderKoerper(p) {
+  renderBody(view, p, { finishUpdate, rerender: () => { const y = scrollY; renderKoerper(store.activeProfile()); scrollTo(0, y); } });
+}
 
 function route() {
   const [name = 'heute', arg] = location.hash.replace(/^#\/?/, '').split('/');
@@ -134,7 +176,10 @@ function route() {
   if (!p && name !== 'neu') { location.hash = '#/neu'; return; }
   closeSheet();
   tabbar.hidden = name === 'neu';
+  $('#sidenav').hidden = name === 'neu';
+  document.body.classList.toggle('has-sidenav', name !== 'neu');
   $$('a', tabbar).forEach((a) => a.classList.toggle('active', a.dataset.tab === (TAB_OF[name] || name)));
+  renderSidenav(name === 'welt' ? 'uebungen' : name);
   currentRoute = name;
   currentArg = arg;
   view.classList.add('enter');
@@ -551,12 +596,14 @@ function renderRoadToday(p) {
             <span class="hab-check" aria-hidden="true">${habitDone ? ICON.check : ''}</span>
             <span><span class="tile-text">${esc(habit.text)}</span><br><span class="small muted">${esc(habit.tip)}</span></span></button>
         </div>
-        <a class="tile action" href="#/uebungen">${icoTile('zap', 'green')}<span>Übungen ansehen</span></a>
+        ${weightTileHTML(p)}
         <button type="button" class="tile action" id="extra">${icoTile('plus', 'orange')}<span>Bewegung eintragen</span></button>
+        <a class="tile action wide" href="#/uebungen">${icoTile('zap', 'green')}<span>Übungen ansehen</span></a>
       </div>
       ${familyCard(p)}
     </div>`;
 
+  $('#t-weight').addEventListener('click', () => weightSheet(p, { finishUpdate, rerender: () => renderToday(store.activeProfile()) }));
   $$('[data-fig]').forEach((el) => renderStatic(el, el.dataset.fig, 1, 76));
   $('#avatar').addEventListener('click', () => showProfiles(p));
   bindRoadCheckin(p, today);
@@ -673,7 +720,7 @@ function showRoadSetup(p) {
         <label class="field"><span>Alter</span><input type="number" inputmode="numeric" id="rs-age" min="10" max="100" value="${p.answers?.age ?? ''}"></label>
         <label class="field"><span>Größe in cm</span><input type="number" inputmode="numeric" id="rs-height" min="100" max="230" value="${p.answers?.heightCm ?? ''}"></label>
         <label class="field"><span>Gewicht heute in kg</span><input type="number" inputmode="decimal" step="0.1" id="rs-weight" value="${lastW}"></label>
-        <label class="field"><span>Zielgewicht (optional)</span><input type="number" inputmode="decimal" step="0.1" id="rs-target" value="${r?.targetWeight ?? ''}"></label>
+        <label class="field"><span>Zielgewicht (optional)</span><input type="number" inputmode="decimal" step="0.1" id="rs-target" value="${p.body?.target ?? r?.targetWeight ?? ''}"></label>
       </div>
       <div class="field"><span>Vorgeschichte</span>
         <label class="check"><input type="checkbox" id="rs-back" ${r?.conditions?.back ? 'checked' : ''}><span>Rückenprobleme, z. B. Bandscheibenvorfall<br><span class="small muted">Rumpfübungen ohne Beugen und Drehen der Lendenwirbelsäule.</span></span></label>
@@ -709,12 +756,13 @@ function showRoadSetup(p) {
       r.gear = { ...(r.gear || {}), rolle: data.rolle, smart: data.smart, ftp: data.ftp };
       r.conditions = { back: data.back, calf: data.calf, notes: data.notes };
     }
+    p.body.target = data.targetWeight ?? p.body.target; // ein Zielgewicht für Road to 5K und Körper
     const eq = new Set(p.equipment || []);
     for (const [id, key] of [['#rs-kh', 'kurzhantel'], ['#rs-band', 'band']]) $(id, sheet).checked ? eq.add(key) : eq.delete(key);
     p.equipment = [...eq];
     p.answers = { ...(p.answers || {}), age: num('#rs-age') ?? p.answers?.age, heightCm: num('#rs-height') ?? p.answers?.heightCm };
     const w = num('#rs-weight');
-    if (w && w !== Number(lastW)) addLogEntry(p, 'weight', w, today);
+    if (w && w !== Number(lastW)) addLogEntry(p, 'weight', w, today, { src: 'manual' });
     finishUpdate(p);
     closeSheet();
     toast(r ? 'Gespeichert' : 'Road to 5K läuft – heute geht es los.', 3500);
@@ -1413,16 +1461,8 @@ function showExercise(p, id) {
 }
 
 // ---------- Fortschritt: Überblick (Dashboard), Messwerte, Abzeichen ----------
-const LOG_KINDS = {
-  weight: { label: 'Gewicht', unit: 'kg', icon: '⚖️', step: '0.1' },
-  waist: { label: 'Bauchumfang', unit: 'cm', icon: '📏', step: '0.5' },
-  hip: { label: 'Hüftumfang', unit: 'cm', icon: '📐', step: '0.5' },
-  steps: { label: 'Schritte', unit: 'Schritte', icon: '👣', step: '1' },
-};
-let logKind = 'weight';
 let progTab = 'overview';
 let showAllSessions = false;
-let logsOpen = false;
 const FEEDBACK_ICON = { leicht: '😌', passt: '👍', schwer: '😮‍💨' };
 
 /** Einheit ändern (Minuten, Gefühl, bei freier Bewegung auch den Tag) oder löschen – mit Rückgängig. */
@@ -1474,7 +1514,8 @@ function editSession(p, id) {
 }
 
 function renderProgress(p) {
-  const tabs = [['overview', 'Überblick'], ['werte', 'Werte'], ['rekorde', 'Bestwerte'], ['abzeichen', 'Abzeichen']];
+  if (progTab === 'werte') progTab = 'overview'; // Werte sind seit v0.17.0 unter „Körper“
+  const tabs = [['overview', 'Überblick'], ['rekorde', 'Bestwerte'], ['abzeichen', 'Abzeichen']];
   const earned = Object.keys(p.badges || {}).length;
   let body = '';
   if (progTab === 'overview') {
@@ -1485,8 +1526,6 @@ function renderProgress(p) {
           <span>${formatDate(s.date)} · ${esc(s.title || SLOT_NAMES[s.slot] || s.slot)}${s.partial ? ' <span class="small muted">(Teil)</span>' : ''}</span>
           <span class="small muted">${Math.round((s.durationSec || 0) / 60)} Min ${FEEDBACK_ICON[s.feedback] || '👍'} <span aria-hidden="true">›</span></span></button></li>`).join('')}</ul>
         ${p.sessions.length > 12 ? `<button class="btn ghost sm block" id="sess-all" style="margin-top:8px">${showAllSessions ? 'Weniger anzeigen' : `Alle ${p.sessions.length} anzeigen`}</button>` : ''}` : '<p class="muted">Noch keine Einheiten – deine erste Challenge wartet unter „Heute“.</p>'}</section>`;
-  } else if (progTab === 'werte') {
-    body = measurementsHTML(p);
   } else if (progTab === 'rekorde') {
     const rows = Object.keys(p.exLog || {}).filter((id) => byId[id]).map((id) => ({ id, ...exStats(p, id) })).filter((r) => r.days)
       .sort((a, b) => b.lastDate.localeCompare(a.lastDate));
@@ -1517,7 +1556,6 @@ function renderProgress(p) {
     $$('[data-sess]').forEach((b) => b.addEventListener('click', () => editSession(p, b.dataset.sess)));
     $('#sess-all')?.addEventListener('click', () => { showAllSessions = !showAllSessions; renderProgress(p); });
   }
-  if (progTab === 'werte') { bindMeasurements(p); bindTips(view); }
   if (progTab === 'rekorde') { $$('[data-ex]').forEach((b) => b.addEventListener('click', () => showExercise(p, b.dataset.ex))); drawThumbs(); }
 }
 
@@ -1537,53 +1575,6 @@ function medal(icon) {
     <circle class="rim" cx="32" cy="42" r="26"/><circle class="face" cx="32" cy="42" r="20"/>
     <path class="gloss" d="M14 34a20 20 0 0 1 30-14 24 24 0 0 0-28 18z"/>
     <text x="32" y="50" text-anchor="middle">${icon}</text></svg>`;
-}
-
-function measurementsHTML(p) {
-  const k = LOG_KINDS[logKind];
-  const entries = p.logs[logKind] || [];
-  const first = entries[0]?.value, last = entries.at(-1)?.value;
-  const delta = entries.length > 1 ? Math.round((last - first) * 10) / 10 : null;
-  const h = p.answers?.heightCm;
-  const curBmi = logKind === 'weight' && h && last ? bmi(h, last) : null;
-  return `<section class="card">
-    <div class="filters">${Object.entries(LOG_KINDS).map(([key, v]) => `<button data-kind="${key}" class="${key === logKind ? 'on' : ''}">${v.icon} ${v.label}</button>`).join('')}</div>
-    ${delta != null ? `<p><b>${delta > 0 ? '+' : ''}${delta} ${k.unit}</b> <span class="muted small">seit ${formatDate(entries[0].date)}</span>${curBmi ? ` · <span class="small">BMI ${curBmi} (${esc(bmiClass(curBmi))})</span>` : ''}</p>` : ''}
-    ${lineChart(entries, { unit: k.unit, trend: logKind === 'weight' })}
-    <form id="log-form" class="row" style="margin-top:12px">
-      <input type="number" id="log-val" inputmode="decimal" step="${k.step}" min="0" placeholder="${k.label} (${k.unit})" required aria-label="${k.label}" style="flex:1;min-width:0">
-      <input type="date" id="log-date" value="${toKey()}" max="${toKey()}" aria-label="Datum" style="max-width:150px">
-      <button class="btn" type="submit" aria-label="Speichern">+</button>
-    </form>
-    ${logKind === 'weight' ? '<p class="small muted" style="margin:8px 0 0">Tipp: Immer zur gleichen Zeit wiegen, z. B. morgens nach dem Aufstehen. Tagesschwankungen von 1–2 kg sind normal.</p>' : ''}
-    ${entries.length ? `<details id="log-all" style="margin-top:12px" ${logsOpen ? 'open' : ''}><summary>Alle Einträge (${entries.length})</summary><ul class="log-list">${entries.slice().reverse().map((e) => `<li><span>${formatDate(e.date, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span><span><b>${e.value}</b> ${k.unit} <button class="btn ghost sm" data-del="${e.date}" aria-label="Eintrag vom ${formatDate(e.date)} löschen">${ICON.close}</button></span></li>`).join('')}</ul></details>` : ''}
-  </section>`;
-}
-
-function bindMeasurements(p) {
-  $('#log-all')?.addEventListener('toggle', (e) => { logsOpen = e.target.open; });
-  $$('[data-kind]').forEach((b) => b.addEventListener('click', () => { logKind = b.dataset.kind; renderProgress(p); }));
-  $('#log-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const v = Number($('#log-val').value.replace(',', '.'));
-    if (!(v > 0)) return;
-    store.addLog(p, logKind, v, $('#log-date').value || toKey());
-    finishUpdate(p);
-    renderProgress(p);
-    toast('Gespeichert ✓');
-  });
-  $$('[data-del]').forEach((b) => b.addEventListener('click', () => {
-    const kind = logKind;
-    const entry = store.removeLog(p, kind, b.dataset.del);
-    renderProgress(p);
-    if (entry) {
-      undoToast('Eintrag gelöscht', () => {
-        store.restoreLog(p, kind, entry);
-        if (currentRoute === 'fortschritt') renderProgress(p);
-        toast('Wiederhergestellt ✓');
-      });
-    }
-  }));
 }
 
 // ---------- Profil & Einstellungen ----------

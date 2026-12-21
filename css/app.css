@@ -1171,3 +1171,106 @@ input:focus, select:focus, textarea:focus { border-color: var(--text); box-shado
 .player .hurt-btn { margin: var(--s2) auto 0; color: var(--danger); }
 .player .easier { text-align: left; }
 .player .round-note { margin: -4px 0 var(--s2); }
+
+/* ==========================================================================
+   v0.17.0 – Navigation (Tabbar + Seitenleiste), Körper: Gewicht & Maße
+   ========================================================================== */
+.num, .hero-num, .kpi-strip b, .num-table td, .tile-num { font-variant-numeric: tabular-nums; }
+.page-head { margin-bottom: var(--s4); }
+.page-head h1 { margin: 2px 0 0; }
+
+/* Bühne oben: eine große Zahl, eine Handlung */
+.body-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s4); flex-wrap: wrap; padding: var(--s2) 0 var(--s5); border-bottom: 1px solid var(--line); margin-bottom: var(--s4); }
+.hero-main { display: flex; flex-direction: column; gap: 2px; }
+.hero-num { font-stretch: var(--display-stretch); font-weight: 800; font-size: var(--t-4xl); line-height: .95; letter-spacing: -.01em; }
+.hero-num small { font-size: var(--t-lg); font-weight: 650; color: var(--muted); font-stretch: 100%; }
+.hero-add { flex: none; }
+
+/* Kennzahlen als Leiste statt Kartenstapel */
+.kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: var(--s4) var(--s3); margin: 0 0 var(--s4); }
+.kpi-strip > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kpi-strip b { font-stretch: var(--display-stretch); font-size: var(--t-2xl); font-weight: 800; line-height: 1.05; }
+.kpi-strip b small { font-size: var(--t-sm); font-weight: 600; color: var(--muted); font-stretch: 100%; }
+.goal-bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin: 0 0 var(--s3); }
+.goal-bar i { display: block; height: 100%; background: var(--primary); border-radius: 3px; transition: width var(--dur-3) var(--ease); }
+:root[data-theme="light"] .goal-bar i { background: var(--text); }
+.trend-note { margin: 0 0 var(--s5); padding-left: var(--s3); border-left: 3px solid var(--line); font-size: var(--t-sm); color: var(--muted); }
+.trend-note.ok { border-color: var(--ok); color: var(--text); }
+.trend-note.warn { border-color: var(--accent); color: var(--text); }
+.trend-note.up { border-color: var(--sky); }
+
+/* Abschnitte: Fläche nur, wo sie gliedert */
+.panel { background: var(--surface); border-radius: var(--r2); padding: var(--s4); margin-bottom: var(--s4); }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s3); flex-wrap: wrap; }
+.panel-head h2 { margin: 0; font-size: var(--t-lg); }
+.seg-ctl.mini { margin: 0; }
+.seg-ctl.mini button { min-height: 36px; padding: 0 var(--s3); font-size: var(--t-sm); flex: none; }
+details.panel > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 32px; }
+details.panel > summary::-webkit-details-marker { display: none; }
+details.panel > summary::after { content: '+'; font-size: var(--t-lg); color: var(--muted); }
+details.panel[open] > summary::after { content: '−'; }
+.explain p { font-size: var(--t-sm); line-height: 1.55; }
+
+/* Diagramm: Ziellinien und Herkunft */
+.trend-chart .goal { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; opacity: .7; }
+.trend-chart .goal-lbl { font-size: 10px; }
+.chart .dot.imported { fill: var(--sky); }
+.chart-legend i.dashed { border-top: 2px dashed var(--muted); background: none; height: 0; }
+
+/* Zwischenziele */
+.ms-list { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: 2px; }
+.ms-list li { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+.ms-list li:last-child { border-bottom: 0; }
+.ms-dot { width: 26px; height: 26px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line); display: grid; place-items: center; }
+.ms-list li.done .ms-dot { background: var(--ok); box-shadow: none; color: var(--bg); }
+.ms-dot svg.ico { width: 16px; height: 16px; stroke-width: 2.4; }
+.chip-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 var(--s3); border-radius: 999px; border: 1.5px dashed var(--line); background: transparent; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.chip-btn:hover { border-color: var(--muted); }
+.chip-btn svg.ico { width: 15px; height: 15px; }
+
+/* Monatstabelle */
+.num-table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
+.num-table th { text-align: left; color: var(--muted); font-weight: 600; padding: 0 var(--s2) var(--s2) 0; border-bottom: 1px solid var(--line); }
+.num-table td { padding: var(--s2) var(--s2) var(--s2) 0; border-bottom: 1px solid var(--line); }
+.num-table tr:last-child td { border-bottom: 0; }
+.num-table td.down { color: var(--ok); }
+.num-table th:not(:first-child), .num-table td:not(:first-child) { text-align: right; }
+
+/* „Mehr“: Bereichsliste */
+.area-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.area-link { display: flex; align-items: center; gap: var(--s3); width: 100%; padding: var(--s4); border-radius: var(--r2); background: var(--surface); color: var(--text); text-decoration: none; border: 0; font: inherit; text-align: left; cursor: pointer; min-height: 72px; }
+.area-link .grow { display: flex; flex-direction: column; gap: 2px; }
+.area-link .chev { color: var(--muted); }
+.area-link:hover { background: var(--surface-2); }
+
+/* Seitenleiste (PC, ab 1000 px) – auf dem Handy bleibt die Tabbar */
+.sidenav { display: none; }
+@media (min-width: 1000px) {
+  body.has-sidenav .tabbar { display: none; }
+  body.has-sidenav .sidenav:not([hidden]) {
+    display: flex; flex-direction: column; gap: var(--s4); position: fixed; inset: 0 auto 0 0; width: 248px; z-index: 30;
+    padding: var(--s5) var(--s3); background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto;
+  }
+  body.has-sidenav .view { margin-left: 248px; max-width: 980px; padding-left: var(--s6); padding-right: var(--s6); padding-bottom: var(--s7); }
+  html.nav-mini body.has-sidenav .sidenav { width: 76px; align-items: center; }
+  html.nav-mini body.has-sidenav .view { margin-left: 76px; }
+  html.nav-mini .sidenav span, html.nav-mini .sidenav .sn-label { display: none; }
+  html.nav-mini .sidenav .sn-top { flex-direction: column; }
+  .sn-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: 0 var(--s2); }
+  .sn-brand { display: flex; align-items: center; gap: var(--s2); color: var(--text); text-decoration: none; font-weight: 800; font-stretch: var(--display-stretch); font-size: var(--t-lg); }
+  .sn-go { width: 100%; }
+  html.nav-mini .sn-go { width: 52px; padding: 0; }
+  .sn-group { display: flex; flex-direction: column; gap: 2px; }
+  .sn-label { font-size: var(--t-xs); color: var(--muted); font-weight: 650; padding: var(--s2) var(--s3) var(--s1); }
+  .sidenav a:not(.sn-brand) { display: flex; align-items: center; gap: var(--s3); min-height: 44px; padding: 0 var(--s3); border-radius: var(--r1); color: var(--muted); text-decoration: none; font-weight: 600; position: relative; }
+  .sidenav a:not(.sn-brand) svg.ico { width: 20px; height: 20px; flex: none; }
+  .sidenav a:not(.sn-brand):hover { background: var(--surface-2); color: var(--text); }
+  .sidenav a.active { color: var(--text); background: var(--surface-2); }
+  .sidenav a.active::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--primary); }
+  :root[data-theme="light"] .sidenav a.active::before { background: var(--text); }
+  body.has-sidenav .toast { left: calc(50% + 124px); }
+}
+@media (prefers-reduced-motion: reduce) { .goal-bar i { transition: none; } }
+.form-row { align-items: flex-end; }
+.form-row .field { margin: 0; }
+@media (min-width: 1000px) { .sidenav a:not(.sn-brand) { font-size: var(--t-sm); white-space: nowrap; } .sidenav a:not(.sn-brand) span { overflow: hidden; text-overflow: ellipsis; } }

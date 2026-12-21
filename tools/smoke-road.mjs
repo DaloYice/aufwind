@@ -171,6 +171,39 @@ try {
   log('Akut:', await text('.road-today h2'));
   await shot('r11-akut', false);
 
+  // 6b) Körper (v0.17.0): 6 Wochen Gewicht, Ziel, Zwischenziele, Schnelleingabe, Maße, Mehr
+  await patch(`(p, day) => {
+    p.checkins = {};
+    p.logs.weight = Array.from({ length: 42 }, (_, i) => ({ date: day(42 - i), value: Math.round((116 - i * 0.09 + (i % 3 === 0 ? 0.6 : i % 3 === 1 ? -0.3 : 0)) * 10) / 10, src: 'manual' })).filter((_, i) => i % 2 === 0 || i > 34);
+    p.body = { target: 100, milestones: [], reached: {} };
+  }`);
+  await nav('#/koerper');
+  log('Körper – Kennzahlen:', await text('.kpi-strip'));
+  log('Körper – Trend:', await text('.trend-note'));
+  await shot('r13-koerper');
+  await click('[data-ms-add]'); await sleep(300);
+  log('Zwischenziele:', await text('.ms-list'));
+  await click('[data-range="30"]'); await sleep(200);
+  await nav('#/heute');
+  log('Gewichts-Kachel:', await text('#t-weight'));
+  await click('#t-weight'); await sleep(300);
+  await fill('#ws-val', '1140');
+  await click('#ws-form button[type="submit"]'); await sleep(200);
+  log('Plausibilität:', await text('#ws-err'));
+  await fill('#ws-val', '111.8');
+  await click('#ws-form button[type="submit"]'); await sleep(400);
+  const last = (await state()).profiles[0].logs.weight.at(-1);
+  log('Gespeichert:', JSON.stringify(last));
+  await shot('r14-heute-gewicht', false);
+  await nav('#/koerper');
+  await click('[data-btab="mass"]'); await sleep(300);
+  await shot('r15-masse', false);
+  await nav('#/mehr');
+  log('Mehr:', await text('.area-list'));
+  await shot('r16-mehr', false);
+  await nav('#/fortschritt');
+  log('Fortschritt-Reiter:', await text('.seg-ctl'));
+
   // 7) Profil: Road-Bereich + beenden
   await patch(`(p) => { p.checkins = {}; }`);
   await nav('#/profil');
