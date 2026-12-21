@@ -24,9 +24,11 @@ import { formatCode } from './core/syncdata.js';
 import { renderDashboard, bindTips } from './dashboard.js';
 import { renderBody, weightSheet, weightTileHTML } from './views/body.js';
 import { renderFood, foodTileHTML } from './views/food.js';
+import { renderCalendar, openAlternatives } from './views/calendar.js';
+import * as cal from './core/calendar.js';
 import { startReminders, enableNotifications, notifySupported, pushSupport, pushActive, enablePush, disablePush, syncPush, reportDone } from './reminders.js';
 
-const VERSION = '0.18.0';
+const VERSION = '0.19.0';
 const SLOT_NAMES = { morning: 'Morgen-Challenge', evening: 'Abend-Challenge', program: 'Programm', extra: 'Andere Bewegung', custom: 'Training nach Wunsch', road: 'Road to 5K' };
 const view = $('#view');
 const tabbar = $('#tabbar');
@@ -116,15 +118,15 @@ function updateGoButton() {
 $('#tab-go')?.addEventListener('click', () => { haptic(10); goNow(); });
 
 // ---------- Router ----------
-const routes = { heute: renderToday, uebungen: renderLibrary, welt: renderWorld, fortschritt: renderProgress, profil: renderProfile, neu: renderOnboarding, koerper: renderKoerper, ernaehrung: renderErnaehrung, mehr: renderMore };
-const TAB_OF = { welt: 'uebungen', fortschritt: 'mehr', profil: 'mehr', ernaehrung: 'koerper' };
+const routes = { heute: renderToday, uebungen: renderLibrary, welt: renderWorld, fortschritt: renderProgress, profil: renderProfile, neu: renderOnboarding, koerper: renderKoerper, ernaehrung: renderErnaehrung, kalender: renderKalender, mehr: renderMore };
+const TAB_OF = { welt: 'uebungen', fortschritt: 'mehr', profil: 'mehr', ernaehrung: 'koerper', kalender: 'uebungen' };
 
 // ---------- Navigation (ab v0.17.0) ----------
 // Handy: Tabbar Heute · Training · Start · Körper · Mehr. PC (ab 1000 px): Seitenleiste mit denselben Gruppen.
 // Es stehen nur Bereiche drin, die es wirklich gibt – neue kommen mit ihren Etappen dazu.
 const NAV = [
   { group: 'Heute', items: [['heute', 'Übersicht', 'sun']] },
-  { group: 'Training', items: [['uebungen', 'Training & Übungen', 'dumbbell']] },
+  { group: 'Training', items: [['uebungen', 'Training & Übungen', 'dumbbell'], ['kalender', 'Kalender', 'calendar']] },
   { group: 'Körper', items: [['koerper', 'Gewicht & Maße', 'scale'], ['ernaehrung', 'Ernährung', 'leaf']] },
   { group: 'Auswertung', items: [['fortschritt', 'Fortschritt', 'chart']] },
   { group: 'Konto', items: [['profil', 'Profil & Einstellungen', 'user']] },
@@ -145,6 +147,7 @@ function renderSidenav(active) {
 function renderMore(p) {
   const rows = [
     ...(p.road?.active ? [['road', 'Road to 5K', 'Phasen, Kriterien, Belastungstests und Wettkampftermin', 'flag']] : []),
+    ['kalender', 'Kalender', 'Tag, Woche, Monat, Jahr · verschieben, Urlaub/krank, eigene Termine, Export', 'calendar'],
     ['fortschritt', 'Fortschritt', 'Wochenübersicht, Einheiten, Bestwerte und Abzeichen', 'chart'],
     ['koerper', 'Gewicht & Maße', 'Gewicht mit 7-Tage-Schnitt, Zwischenziele, Bauchumfang und weitere Werte', 'scale'],
     ['ernaehrung', 'Ernährung & Trinken', 'Mahlzeiten, eigene Lebensmittel und Rezepte, Makros, Wochenübersicht', 'leaf'],
@@ -159,6 +162,9 @@ function renderMore(p) {
 
 function renderKoerper(p, arg) {
   renderBody(view, p, { finishUpdate, rerender: () => { const y = scrollY; renderKoerper(store.activeProfile(), arg); scrollTo(0, y); } }, arg);
+}
+function renderKalender(p, arg) {
+  renderCalendar(view, p, { finishUpdate, rerender: () => { const y = scrollY; renderKalender(store.activeProfile(), arg); scrollTo(0, y); } }, arg);
 }
 function renderErnaehrung(p) {
   renderFood(view, p, { finishUpdate, rerender: () => { const y = scrollY; renderErnaehrung(store.activeProfile()); scrollTo(0, y); } });
@@ -535,7 +541,10 @@ function roadSessionCard(p, today) {
       <p class="small muted" style="margin:0">Du musst nichts nachholen. Sobald es dir besser geht, macht der Plan einfach weiter.</p></section>`;
   }
   if (s.type === 'ruhe' || s.type === 'wettkampf') {
-    return `<section class="card road-today rest"><div class="slot-label">Heute</div><h2>${esc(T.title)}</h2><p class="muted" style="margin:0">${esc(s.type === 'wettkampf' ? `Heute ist ${p.road.raceName}. Locker einlaufen, ruhig starten, dein Tempo laufen – und genießen.` : T.desc)}</p>${reasons}</section>`;
+    const note = cal.coachNote(p, today);
+    return `<section class="card road-today rest"><div class="slot-label">Heute</div><h2>${esc(T.title)}</h2><p class="muted" style="margin:0">${esc(s.type === 'wettkampf' ? `Heute ist ${p.road.raceName}. Locker einlaufen, ruhig starten, dein Tempo laufen – und genießen.` : T.desc)}</p>${reasons}
+      ${note ? `<p class="small muted" style="margin:8px 0 0">${esc(note)}</p>` : ''}
+      ${s.type === 'ruhe' && s.level === 'ok' && cal.statusOf(p, today) !== 'krank' && road.daysToRace(p, today) !== 1 ? '<button type="button" class="link-btn" id="road-alt" style="margin-top:8px">Lieber etwas Lockeres machen</button>' : ''}</section>`;
   }
   if (done.length) {
     const min = Math.max(1, Math.round(done.reduce((t, x) => t + x.durationSec, 0) / 60));
@@ -546,30 +555,35 @@ function roadSessionCard(p, today) {
   const uniq = [...new Set(s.steps.map((x) => x.id))];
   const figId = (s.steps.find((x) => x.round && hasFigure(x.id)) || s.steps.find((x) => hasFigure(x.id) && !['bauchatmung', 'waden', 'marschsitzend', 'fussgelenke', 'langsamgehen'].includes(x.id)))?.id || s.steps[0].id;
   const canLong = ['rad', 'gehen', 'zuegig', 'lauf'].includes(s.type) && s.level === 'ok';
-  const longMin = canLong ? road.sessionFor(p, today, { long: true }).minutes : 0;
+  const note = cal.coachNote(p, today);
+  const tmin = p.cal?.time?.[today]?.min ?? null;
   return `<section class="card session hero road-today">
     <div class="session-top"><div class="grow">
-      <div class="slot-label">${s.planned !== s.type ? `Heute angepasst · geplant war ${esc(road.TYPES[s.planned].title)}` : 'Heute nach Plan'}</div>
+      <div class="slot-label">${s.planned !== s.type ? `Heute angepasst · geplant war ${esc(road.TYPES[s.planned].title)}` : p.cal?.plan?.[today]?.type ? `Im Kalender geändert · laut Plan ${esc(road.TYPES[road.basePlannedType(p, today)].title)}` : 'Heute nach Plan'}</div>
       <h2>${esc(s.title)}</h2>
       <div class="meta">${s.minutes} Min · mit Auf- und Abwärmen</div></div>
       <div class="session-fig" data-fig="${figId}"></div></div>
     ${reasons}
+    ${note ? `<p class="small muted" style="margin:0 0 8px">${esc(note)}</p>` : ''}
     <p class="ex-line">${s.info ? esc(s.info) : uniq.map((id) => esc(byId[id].name)).join(' · ')}</p>
     ${s.advice ? `<p class="small muted">${esc(s.advice)}</p>` : ''}
+    <div class="field time-field"><span id="tp-l">Wie viel Zeit hast du heute?</span>
+      <div class="seg-ctl mini time-pick" role="radiogroup" aria-labelledby="tp-l">${[[null, 'Plan'], ...road.TIME_CHOICES.map((m) => [m, `${m}′`])].map(([m, l]) => `<button type="button" role="radio" aria-checked="${tmin === m}" class="${tmin === m ? 'on' : ''}" data-tmin="${m ?? ''}" ${m ? `aria-label="${m} Minuten"` : ''}>${l}</button>`).join('')}</div>
+      ${s.capped ? `<span class="small muted">Heute höchstens ${road.REDUCED_MAX_MIN} Minuten, weil die Einheit an dein Befinden angepasst ist.</span>` : s.wanted && s.wanted > 15 && s.type === 'lauf' ? '<span class="small muted">Mehr Zeit heißt mehr zügiges Gehen – der Laufanteil bleibt wie geplant.</span>' : ''}</div>
     <div class="session-foot"><button class="btn" id="road-start">${ICON.play}Training starten</button>
-      ${canLong && longMin > s.minutes ? `<button type="button" class="link-btn" id="road-long">${ICON.plus}Freiwillig länger: ca. ${longMin} Min</button>` : ''}</div>
-    ${canLong && road.longHint(p) ? '<p class="small muted road-long-hint">Für 5 km bist du später rund 30–45 Minuten unterwegs. Ab dieser Phase hilft eine freiwillige längere Einheit pro Woche – Pflicht ist sie nie.</p>' : ''}
+      <button type="button" class="link-btn" id="road-alt">Andere Einheit</button></div>
+    ${canLong && road.longHint(p) && !tmin ? '<p class="small muted road-long-hint">Für 5 km bist du später rund 30–45 Minuten unterwegs. Ab dieser Phase hilft eine freiwillige längere Einheit pro Woche (Zeit oben wählen) – Pflicht ist sie nie.</p>' : ''}
   </section>`;
 }
 
 function roadWeek(p, today) {
   const w = road.weekPlan(p, today);
-  return `<section class="road-week" aria-label="Diese Woche">${w.map((d) => {
+  return `<a class="road-week" href="#/kalender/woche" aria-label="Diese Woche – im Kalender öffnen">${w.map((d) => {
     const wd = fromKey(d.date).toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2);
     const label = `${formatDate(d.date, { weekday: 'long' })}: ${d.title}${d.done ? ', erledigt' : ''}`;
     return `<div class="rw-day${d.today ? ' today' : ''}${d.done ? ' done' : ''}${d.type === 'ruhe' ? ' off' : ''}" role="img" aria-label="${esc(label)}">
       <span class="rw-wd">${wd}</span><span class="rw-type">${TYPE_SHORT[d.type]}</span><span class="rw-mark" aria-hidden="true">${d.done ? ICON.check : ''}</span></div>`;
-  }).join('')}</section>`;
+  }).join('')}</a>`;
 }
 
 function renderRoadToday(p) {
@@ -616,7 +630,8 @@ function renderRoadToday(p) {
   $('#road-phase').addEventListener('click', () => showPhase(p));
   $$('[data-open-phase]').forEach((b) => b.addEventListener('click', () => showPhase(p)));
   $('#road-start')?.addEventListener('click', () => startRoadSession(p));
-  $('#road-long')?.addEventListener('click', () => startRoadSession(p, { long: true }));
+  $$('.time-pick [data-tmin]').forEach((b) => b.addEventListener('click', () => { cal.setTime(p, today, Number(b.dataset.tmin) || null); finishUpdate(p); renderToday(p); }));
+  $('#road-alt')?.addEventListener('click', () => openAlternatives(p, { finishUpdate, rerender: () => renderToday(store.activeProfile()) }, today));
   $('#road-again')?.addEventListener('click', () => startRoadSession(p));
   $('#habit-swap')?.addEventListener('click', () => { swapHabit(p, today); store.save(); renderToday(p); $('#habit-swap')?.focus(); });
   $('#habit').addEventListener('click', () => {
@@ -645,11 +660,13 @@ function startRoadSession(p, { long = false } = {}) {
     addSession(p, {
       date: today, slot: road.ROAD_SLOT, ...(res.partial ? { partial: true } : {}), feedback: res.partial ? 'passt' : res.feedback,
       durationSec: res.durationSec, title: c.title, type: c.type, phase: c.phase, cats: catSeconds(c, res.durationSec),
+      ...(c.level !== 'ok' || c.type !== c.planned || c.wanted ? { adjusted: true } : {}), ...(res.issue ? { issue: true } : {}), ...(res.rated ? { rated: res.rated } : {}),
       ...(c.readiness != null ? { readiness: c.readiness } : {}), ...(res.hurt?.length ? { hurt: res.hurt } : {}),
     });
     finishUpdate(p);
     renderToday(p);
-    if (res.hurt?.length) toast(`Gespeichert. ${res.hurt.map((id) => byId[id].name).join(', ')} hast du wegen Beschwerden weggelassen – trag das morgen im Check ein, falls es noch zwickt.`, 5000);
+    if (res.issue) toast('Notiert: Beschwerden. Die nächste Einheit wird vorsichtiger. Wenn es nicht abklingt oder stärker wird, lass es ärztlich oder physiotherapeutisch abklären.', 6000);
+    else if (res.hurt?.length) toast(`Gespeichert. ${res.hurt.map((id) => byId[id].name).join(', ')} hast du wegen Beschwerden weggelassen – trag das morgen im Check ein, falls es noch zwickt.`, 5000);
     else if (res.partial) toast('Gespeichert. Nachholen musst du nichts – morgen geht es nach Plan weiter.', 3800);
     else feedbackToast(res.feedback);
   }, playerOpts(p, { allowPartial: true }));
@@ -804,20 +821,22 @@ function bindRoadProfile(p) {
 
 // ---------- Readiness-Check (Road to 5K) ----------
 let readyEdit = false;
-const READY_DEFAULT = { sleep: 3, energy: 3, legs: 3, stress: 3, back: 0, calf: 0, other: [] };
+const READY_DEFAULT = { sleep: 3, energy: 3, legs: 3, stress: 3, motivation: 3, wellbeing: 3, back: 0, calf: 0, other: [] };
 
 function roadCheckinCard(p, today) {
   const ci = checkinOf(p, today);
   const rd = road.readiness(ci);
   if (ci && !ci.skipped && !readyEdit) {
     const score = rd ? rd.score : null;
-    const sub = rd ? (rd.factors.length ? rd.factors.map((f) => f.label).join(' · ') : 'Alles im grünen Bereich') : 'Kurz-Befinden';
+    const sub = rd ? (rd.factors.length ? rd.factors.map((f) => f.label).join(' · ') : 'Nichts Auffälliges angegeben') : 'Kurz-Befinden';
+    const a = road.ampel(ci);
     return `<section class="card ready-mini">
       <div class="row">${score != null ? `<div class="ready-score${score < road.READY_REGEN ? ' low' : score < road.READY_LIGHT ? ' mid' : ''}" aria-hidden="true">${score}</div>` : icoTile('heart', 'green')}
-        <div class="grow"><div class="eyebrow">Bereitschaft heute${score != null ? ` · ${score} von 100` : ''}</div><b>${esc(sub)}</b></div>
+        <div class="grow"><div class="eyebrow">Tagesform heute${score != null ? ` · Index ${score} von 100` : ''}</div><b>${esc(sub)}</b>
+          <div class="small"><span class="ampel a-${a}">Ampel: ${road.AMPEL_LABEL[a]}</span> <span class="muted">· eigene Angaben, keine medizinische Freigabe</span></div></div>
         <button type="button" class="link-btn" id="rd-edit">Ändern</button></div></section>`;
   }
-  const v = rd ? { sleep: ci.sleep, energy: ci.energy, legs: ci.legs, stress: ci.stress, back: ci.back, calf: ci.calf, other: (ci.pain || []).filter((r) => road.OTHER_REGIONS.includes(r)) } : { ...READY_DEFAULT };
+  const v = rd ? { sleep: ci.sleep, energy: ci.energy, legs: ci.legs, stress: ci.stress, motivation: ci.motivation || 3, wellbeing: ci.wellbeing || 3, sleepH: ci.sleepH, back: ci.back, calf: ci.calf, other: (ci.pain || []).filter((r) => road.OTHER_REGIONS.includes(r)) } : { ...READY_DEFAULT };
   const pain = (key) => key === 'back' || key === 'calf';
   const row = (key) => {
     const def = road.READINESS[key];
@@ -830,8 +849,11 @@ function roadCheckinCard(p, today) {
       }).join('')}</div></div>`;
   };
   return `<section class="card ready" id="ready">
-    <div class="ready-head"><h3>Wie bist du heute drauf?</h3><span class="small muted">Vorausgewählt ist „alles gut“ – nur ändern, was nicht passt.</span></div>
-    ${['sleep', 'energy', 'legs', 'stress', 'back', 'calf'].map(row).join('')}
+    <div class="ready-head"><h3>Wie bist du heute drauf?</h3><span class="small muted">Vorausgewählt ist „alles gut“ – nur ändern, was nicht passt.${ci && !ci.skipped ? '' : ' Bis du speicherst, ist die Ampel <b>unbekannt</b>.'}</span></div>
+    ${['sleep'].map(row).join('')}
+    <div class="ready-row"><label class="ready-label" for="rd-sleeph">Schlafdauer</label>
+      <div class="sleep-range"><input type="range" id="rd-sleeph" min="3" max="11" step="0.5" value="${v.sleepH || 7}" ${v.sleepH ? 'data-set="1"' : ''} aria-describedby="rd-sleeph-v"><output id="rd-sleeph-v">${v.sleepH ? `${String(v.sleepH).replace('.', ',')} h` : 'nicht angegeben'}</output></div></div>
+    ${['energy', 'motivation', 'legs', 'stress', 'wellbeing', 'back', 'calf'].map(row).join('')}
     <div class="ready-row"><span class="ready-label">Sonst noch?</span>
       <div class="chips-select" role="group" aria-label="Weitere Beschwerden" data-rother>${road.OTHER_REGIONS.map((r) => `<button type="button" aria-pressed="${v.other.includes(r)}" class="${v.other.includes(r) ? 'selected' : ''}" data-v="${r}">${PAIN_LABELS[r]}</button>`).join('')}</div></div>
     <p class="small muted ready-note">„Stark / zunehmend“ bei Rücken oder Wade heißt: heute keine Belastung. Die App stellt keine Diagnose.</p>
@@ -847,14 +869,17 @@ function bindRoadCheckin(p, today) {
     $$('[data-v]', b.parentElement).forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); });
     haptic(5);
   }));
+  $('#rd-sleeph', card)?.addEventListener('input', (e) => { e.target.dataset.set = '1'; $('#rd-sleeph-v', card).textContent = `${String(e.target.value).replace('.', ',')} h`; });
   $$('[data-rother] [data-v]', card).forEach((b) => b.addEventListener('click', () => {
     b.classList.toggle('selected');
     b.setAttribute('aria-pressed', String(b.classList.contains('selected')));
   }));
   $('#rd-save', card).addEventListener('click', () => {
     const val = (k) => Number($(`[data-rkey="${k}"] .on`, card)?.dataset.v ?? READY_DEFAULT[k]);
+    const sh = $('#rd-sleeph', card);
     const v = {
-      sleep: val('sleep'), energy: val('energy'), legs: val('legs'), stress: val('stress'), back: val('back'), calf: val('calf'),
+      sleep: val('sleep'), energy: val('energy'), legs: val('legs'), stress: val('stress'), motivation: val('motivation'), wellbeing: val('wellbeing'), back: val('back'), calf: val('calf'),
+      sleepH: sh?.dataset.set ? Number(sh.value) : null,
       other: $$('[data-rother] .selected', card).map((b) => b.dataset.v),
     };
     p.checkins[today] = road.readinessCheckin(v);
@@ -862,7 +887,7 @@ function bindRoadCheckin(p, today) {
     store.save();
     renderToday(p);
     const s = road.sessionFor(p, today);
-    toast(s.level === 'stop' ? 'Danke. Heute keine Belastung – gute Besserung.' : s.level === 'reduce' ? 'Danke – die Einheit ist angepasst.' : 'Alles klar – heute nach Plan.', 3200);
+    toast(s.level === 'stop' || s.level === 'rest' ? 'Danke. Heute keine Belastung – gute Besserung.' : s.level === 'reduce' ? 'Danke – die Einheit ist angepasst.' : 'Alles klar – heute nach Plan.', 3200);
   });
   $('#rd-skip', card)?.addEventListener('click', () => { p.checkins[today] = { skipped: true, at: new Date().toISOString() }; store.save(); renderToday(p); });
   $('#rd-cancel', card)?.addEventListener('click', () => { readyEdit = false; renderToday(p); });

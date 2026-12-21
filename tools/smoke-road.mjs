@@ -278,6 +278,68 @@ try {
   await click('#d-prev'); await sleep(300);
   log('Gestern:', await text('.day-nav'));
 
+  // 6d) Kalender + Coach 2 (v0.19.0): Check-in mit Ampel, Zeitwahl, Alternative, Kalender Tag/Woche/Monat/Jahr, Verschieben, krank, Termin, ICS
+  await patch(`(p, day) => {
+    p.checkins = {};
+    p.cal = { days: {}, plan: {}, time: {}, events: [] };
+    p.sessions = p.sessions.filter((s) => s.slot !== 'road');
+    for (const n of [9, 8, 6, 5, 3, 2]) p.sessions.push({ id: 'z' + n, date: day(n), slot: 'road', title: 'Einheit', type: 'kraft', durationSec: 840 + n * 30, feedback: 'passt', at: day(n) });
+    p.sessions.push({ id: 'z4', date: day(4), slot: 'road', title: 'Einheit', type: 'rad', durationSec: 600, adjusted: true, feedback: 'passt', at: day(4) });
+  }`);
+  await nav('#/heute');
+  log('Check-in-Kopf:', await text('#ready .ready-head'));
+  await ev(`(() => { const r = document.querySelector('#rd-sleeph'); r.value = '5.5'; r.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await click('[data-rkey="motivation"] [data-v="1"]');
+  await click('#rd-save'); await sleep(500);
+  log('Ampel:', await text('.ready-mini'));
+  const ci = (await state()).profiles[0].checkins;
+  log('Check-in gespeichert:', JSON.stringify(Object.values(ci).at(-1), ['sleepH', 'motivation', 'wellbeing', 'readiness']));
+  if (await exists('.time-pick [data-tmin="45"]')) {
+    log('Einheit vorher:', await text('.road-today .meta'));
+    await click('.time-pick [data-tmin="45"]'); await sleep(400);
+    log('Einheit 45 Min:', await text('.road-today .meta'));
+    log('Zeitwahl-Hinweis:', await text('.time-field .small'));
+    await shot('r19-heute-zeit', false);
+    await click('.time-pick [data-tmin="10"]'); await sleep(400);
+    log('Einheit 10 Min:', await text('.road-today .meta'));
+  } else log('Heute ohne Einheit:', await text('.road-today'));
+  await click('#road-alt'); await sleep(300);
+  log('Alternativen:', await text('.pick-body'));
+  await ev(`document.querySelector('[data-alt]').click()`); await sleep(400);
+  log('Nach Alternative:', await text('.road-today .slot-label') || await text('.road-today h2'));
+  await nav('#/kalender/woche');
+  log('Woche:', await text('.cal-week'));
+  await shot('r20-kalender-woche');
+  await ev(`document.querySelectorAll('.cal-row')[6].click()`); await sleep(500);
+  log('Tag (So):', await text('.panel'));
+  await click('[data-status="krank"]'); await sleep(400);
+  log('Krank:', await text('.panel .cal-pill'));
+  await click('[data-status=""]'); await sleep(400);
+  await nav('#/kalender/tag');
+  if (await exists('#d-move')) {
+    await click('#d-move'); await sleep(300);
+    log('Verschieben-Ziele:', (await text('.pick-body')).slice(0, 160));
+    await ev(`document.querySelector('[data-to]').click()`); await sleep(500);
+    log('Nach Tausch:', await text('.panel:nth-of-type(2)'));
+  }
+  await click('#d-add'); await sleep(300);
+  await fill('#ev-title', 'Betriebssport'); await fill('#ev-time', '18:00'); await fill('#ev-min', '60');
+  await click('#ev-rep'); await ev(`document.querySelector('#ev-rep').dispatchEvent(new Event('change'))`);
+  await click('[data-dow="2"]');
+  await click('#evf button[type="submit"]'); await sleep(400);
+  log('Termin gespeichert:', JSON.stringify((await state()).profiles[0].cal.events.map((e) => ({ t: e.title, time: e.time, min: e.minutes, rep: e.repeat }))));
+  log('Termin im Tag:', await ev(`[...document.querySelectorAll('.panel')].map((x) => x.textContent).find((t) => t.includes('Betriebssport'))?.replace(/\\s+/g, ' ').slice(0, 90)`));
+  await nav('#/kalender/monat');
+  log('Monatszellen:', await ev(`document.querySelectorAll('.cal-cell:not(.empty)').length`));
+  await shot('r21-kalender-monat', false);
+  await nav('#/kalender/jahr');
+  log('Jahr:', (await text('.cal-year')).slice(0, 120));
+  await shot('r22-kalender-jahr', false);
+  const ics = await ev(`(async () => { const m = await import('./js/core/calendar.js'); const s = JSON.parse(localStorage.getItem('aufwind:v1')); const p = s.profiles[0]; const t = new Date(); const k = (d) => d.toISOString().slice(0, 10); return m.toICS(p, k(t), k(new Date(t.getTime() + 13 * 864e5))); })()`);
+  log('ICS:', ics.split('\r\n').length + ' Zeilen, ' + (ics.match(/BEGIN:VEVENT/g) || []).length + ' Einträge, RRULE: ' + /RRULE/.test(ics));
+  await click('#c-ics'); await sleep(300);
+  log('Export-Meldung:', await text('.toast'));
+
   // 7) Profil: Road-Bereich + beenden
   await patch(`(p) => { p.checkins = {}; }`);
   await nav('#/profil');

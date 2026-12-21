@@ -2,6 +2,7 @@
 import { toKey } from './core/dates.js';
 import { normalizeRecords, addLogEntry, removeLogEntry, restoreLogEntry } from './core/records.js';
 import { emptyFood } from './core/food.js';
+import { emptyCal } from './core/calendar.js';
 
 const KEY = 'aufwind:v1';
 const listeners = new Set();
@@ -32,6 +33,10 @@ export function migrate(p) {
   p.body.reached ||= {};
   // Ernährung (ab v0.18.0): Lebensmittel, Rezepte, Vorlagen, Tagebuch je Tag, bestätigte Ziele
   p.food ??= emptyFood();
+  // Kalender (ab v0.19.0): Status je Tag, geänderte Tagesart, Zeitwahl, eigene Einheiten und Termine
+  p.cal ??= emptyCal();
+  for (const k of ['days', 'plan', 'time']) p.cal[k] ||= {};
+  p.cal.events ||= [];
   for (const k of ['foods', 'recipes', 'templates']) p.food[k] ||= [];
   p.food.log ||= {};
   p.food.goals ??= null;

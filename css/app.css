@@ -1330,3 +1330,75 @@ input[type=search].search { width: 100%; min-height: 48px; border: 1.5px solid v
 @media (prefers-reduced-motion: reduce) { .mbar i, .seg-ctl a { transition: none; } }
 .nowrap { white-space: nowrap; }
 .seg-ctl.pick-tabs button { flex: 1 1 auto; min-width: 0; padding: 0 6px; font-size: var(--t-sm); }
+
+/* ---------- v0.19.0: Kalender, Zeitwahl, Ampel ---------- */
+a.road-week { text-decoration: none; color: inherit; }
+a.road-week:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; border-radius: 12px; }
+.time-field { margin: var(--s3) 0 var(--s2); }
+.time-field > span:first-child { font-size: var(--t-sm); }
+.time-field .small { display: block; margin-top: 6px; }
+.seg-ctl.time-pick { margin: 0; }
+.seg-ctl.time-pick button { flex: 1 1 auto; min-width: 0; padding: 0 6px; min-height: 40px; }
+.ampel { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.ampel::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.ampel.a-gruen::before { background: var(--ok); }
+.ampel.a-gelb::before { background: var(--accent); }
+.ampel.a-rot::before { background: var(--danger); }
+.ampel.a-unbekannt::before { background: transparent; border: 2px dashed var(--muted); width: 6px; height: 6px; }
+.sleep-range { display: flex; align-items: center; gap: var(--s3); flex: 1; }
+.sleep-range input[type=range] { flex: 1; accent-color: var(--primary); min-height: 32px; }
+.sleep-range output { min-width: 9ch; font-size: var(--t-sm); color: var(--muted); }
+
+.cal-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 6px; border-radius: 999px; font-size: .78rem; font-weight: 650; background: var(--surface-2); color: var(--text); white-space: nowrap; border: 1.5px solid transparent; }
+.cal-pill i { font-style: normal; font-weight: 800; width: 1em; text-align: center; }
+.st-geplant { border-color: var(--line); background: transparent; }
+.cal-pill.st-absolviert i, .cal-cell.st-absolviert i { color: var(--ok); }
+.cal-pill.st-absolviert { border-color: var(--ok); }
+.cal-pill.st-angepasst { border-color: var(--accent); }
+.cal-pill.st-angepasst i, .cal-cell.st-angepasst i { color: var(--accent); }
+.cal-pill.st-ausgelassen { border-style: dashed; border-color: var(--danger); color: var(--muted); }
+.cal-pill.st-ausgelassen i, .cal-cell.st-ausgelassen i { color: var(--danger); }
+.cal-pill.st-regeneration i, .cal-cell.st-regeneration i { color: var(--sky); }
+.cal-pill.st-krank { background: var(--danger); color: #fff; }
+.cal-pill.st-urlaub { border-color: var(--water); }
+.cal-pill.st-urlaub i, .cal-cell.st-urlaub i { color: var(--water); }
+.cal-pill.st-wettkampf { background: var(--primary); color: var(--primary-ink); }
+.cal-pill.st-ruhe, .cal-pill.st-frei { color: var(--muted); }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.cal-week { list-style: none; margin: 0 0 var(--s3); padding: 0; display: grid; gap: 6px; }
+.cal-row { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 60px; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cal-row:hover { background: var(--surface-2); }
+.cal-row.today { border-color: var(--primary); box-shadow: inset 3px 0 0 var(--primary); }
+.cal-date { display: flex; flex-direction: column; align-items: center; min-width: 34px; line-height: 1.1; }
+.cal-date span { font-size: var(--t-sm); color: var(--muted); }
+.cal-row .grow { flex: 1; min-width: 0; }
+.cal-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+
+.cal-month { display: grid; gap: 4px; margin-bottom: var(--s4); }
+.cal-head, .cal-wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-head span { text-align: center; font-size: var(--t-sm); color: var(--muted); font-weight: 650; }
+.cal-cell { position: relative; aspect-ratio: 1 / 1; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 2px; }
+.cal-cell.empty { border: 0; background: none; cursor: default; }
+.cal-cell .n { font-size: var(--t-sm); font-weight: 650; }
+.cal-cell i { font-style: normal; font-weight: 800; font-size: .85rem; line-height: 1; min-height: 1em; }
+.cal-cell.today { border: 2px solid var(--primary); }
+.cal-cell.st-krank { background: color-mix(in srgb, var(--danger) 22%, var(--surface)); }
+.cal-cell.st-urlaub { background: color-mix(in srgb, var(--water) 18%, var(--surface)); }
+.cal-cell.st-wettkampf { background: var(--primary); color: var(--primary-ink); }
+.cal-cell.st-wettkampf i { color: var(--primary-ink); }
+.cal-cell .ev-dot { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--sky); }
+.cal-cell:hover { background: var(--surface-2); }
+
+.cal-year { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s3); margin-bottom: var(--s4); }
+.cal-ym { display: flex; flex-direction: column; gap: 6px; padding: var(--s3); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cal-ym:hover { background: var(--surface-2); }
+.heat { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.heat i { aspect-ratio: 1 / 1; border-radius: 2px; background: var(--surface-2); }
+.heat i.pad { background: none; }
+.heat i.hf { background: none; outline: 1px solid var(--line); outline-offset: -1px; }
+.heat i.h1 { background: color-mix(in srgb, var(--viz-1) 35%, var(--surface-2)); }
+.heat i.h2 { background: color-mix(in srgb, var(--viz-1) 60%, var(--surface-2)); }
+.heat i.h3 { background: color-mix(in srgb, var(--viz-1) 82%, var(--surface-2)); }
+.heat i.h4 { background: var(--viz-1); }
+.day-nav #c-prev svg { transform: rotate(180deg); }

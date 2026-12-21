@@ -1,6 +1,7 @@
 // Sync-Kern ohne Browser-Abhängigkeiten: Code, Verschlüsselung, Zusammenführen.
 // Läuft im Browser und in Node (WebCrypto über globalThis.crypto).
 import { mergeFood } from './food.js';
+import { mergeCal } from './calendar.js';
 import { normalizeRecords, mergeRemoved, mergeSessions, mergeLogs } from './records.js';
 import { mergeExLog } from './exlog.js';
 
@@ -105,6 +106,7 @@ export function mergeProfile(x, y) {
   }
   p.logs = mergeLogs(newer.logs, older.logs, p.removedAt);
   p.food = mergeFood(newer.food, older.food, p.removedAt) || undefined;
+  p.cal = mergeCal(newer.cal, older.cal, p.removedAt) || undefined;
   // Körper: Ziele vom neueren Stand, erreichte Zwischenziele vereinigt (frühestes Datum)
   if (newer.body && older.body) {
     const reached = { ...(newer.body.reached || {}) };

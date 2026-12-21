@@ -227,11 +227,13 @@ export function runPlayer(challenge, settings, onDone, { allowPartial = false, h
     } else if (phase === 'done') {
       const min = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
       body = `<div class="hero-emoji">🎉</div><h1>Geschafft!</h1><p>${min} Minute${min > 1 ? 'n' : ''} Bewegung – stark.</p>
-        <p class="muted">Wie war's? Damit passen wir die nächsten Challenges an dich an.</p>
+        <p class="muted">Wie war's? Danach richtet sich die nächste Planung.</p>
         <div class="feedback">
           <button class="btn soft" data-fb="leicht">😌 Zu leicht – gerne mehr</button>
-          <button class="btn" data-fb="passt">👍 Genau richtig</button>
+          <button class="btn" data-fb="passt">👍 Angemessen</button>
           <button class="btn soft" data-fb="schwer">😮‍💨 Zu anstrengend</button>
+          <button class="btn ghost" data-fb="beschwerden">🩹 Beschwerden aufgetreten</button>
+          ${allowPartial ? '<button class="btn ghost" data-fb="unvollstaendig">⏹ Nicht vollständig geschafft</button>' : ''}
         </div>`;
     }
 
@@ -330,7 +332,10 @@ export function runPlayer(challenge, settings, onDone, { allowPartial = false, h
     if (fb) {
       const durationSec = Math.round((Date.now() - startedAt) / 1000);
       cleanup();
-      onDone({ feedback: fb, durationSec, done: doneList(), hurt });
+      // Fünf Stufen (§12): Beschwerden zählen als „zu anstrengend“ und werden markiert, „nicht vollständig“ als Teil-Einheit
+      if (fb === 'beschwerden') onDone({ feedback: 'schwer', rated: fb, issue: true, durationSec, done: doneList(), hurt });
+      else if (fb === 'unvollstaendig') onDone({ feedback: 'passt', rated: fb, partial: true, durationSec, doneSteps: steps.length, done: doneList(), hurt });
+      else onDone({ feedback: fb, rated: fb, durationSec, done: doneList(), hurt });
       return;
     }
     if (act === 'hurt') { hurting = true; pausedBeforeQuit = paused; paused = true; render(); root.querySelector('[data-act="hurt-easier"]')?.focus(); return; }

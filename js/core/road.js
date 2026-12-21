@@ -100,8 +100,26 @@ export const weekInPhase = (p, date) => Math.max(0, Math.floor(diffDays(date, p.
 export const daysToRace = (p, date) => diffDays(p.road.raceDate, date);
 const dow = (date) => (fromKey(date).getDay() + 6) % 7;
 
-/** Geplante Tagesart (ohne Befinden). Rennwoche: kürzer werden, Tag davor Ruhe. */
+/**
+ * Geplante Tagesart (ohne Befinden) mit Kalender (ab v0.19.0):
+ * krank oder trainingsfrei → Ruhetag; verschobene, getauschte oder vom User gewählte Art (p.cal.plan) gilt vor dem Phasenplan.
+ * Der Wettkampftag und der Tag davor bleiben fest.
+ */
 export function plannedType(p, date) {
+  const base = basePlannedType(p, date);
+  if (base === 'wettkampf' || daysToRace(p, date) === 1) return base;
+  const status = p.cal?.days?.[date]?.status;
+  if (status === 'krank' || status === 'frei') return 'ruhe';
+  const ov = p.cal?.plan?.[date];
+  if (ov?.type && TYPES[ov.type] && ov.type !== 'wettkampf') {
+    if (ov.type === 'rad' && !p.road.gear?.rolle) return p.road.phase >= 3 ? 'zuegig' : 'gehen';
+    return ov.type;
+  }
+  return base;
+}
+
+/** Art laut Phasenplan, ohne Kalender. Rennwoche: kürzer werden, Tag davor Ruhe. */
+export function basePlannedType(p, date) {
   const toRace = daysToRace(p, date);
   if (toRace === 0) return 'wettkampf';
   if (toRace === 1) return 'ruhe';
@@ -123,6 +141,8 @@ export const READINESS = {
   energy: { label: 'Energie', opts: { 3: 'Viel', 2: 'Normal', 1: 'Wenig' }, minus: { 2: 0, 1: 25 } },
   legs: { label: 'Beine', opts: { 3: 'Frisch', 2: 'Etwas Muskelkater', 1: 'Starker Muskelkater' }, minus: { 2: 8, 1: 20 } },
   stress: { label: 'Stress', opts: { 3: 'Entspannt', 2: 'Etwas', 1: 'Viel' }, minus: { 2: 5, 1: 15 } },
+  motivation: { label: 'Motivation', opts: { 3: 'Hoch', 2: 'Normal', 1: 'Niedrig' }, minus: { 2: 0, 1: 10 } },
+  wellbeing: { label: 'Wohlbefinden', opts: { 3: 'Gut', 2: 'Geht so', 1: 'Krank / unwohl' }, minus: { 2: 10, 1: 60 } },
   back: { label: 'Rücken', opts: { 0: 'Nichts', 1: 'Leicht', 2: 'Stark / zunehmend' }, minus: { 1: 15, 2: 60 } },
   calf: { label: 'Wade', opts: { 0: 'Nichts', 1: 'Leicht', 2: 'Stark / zunehmend' }, minus: { 1: 15, 2: 60 } },
 };
@@ -134,7 +154,12 @@ export const READY_REGEN = 45;
 export function readinessCheckin(v, at = new Date().toISOString()) {
   const pain = [...(v.back ? ['ruecken'] : []), ...(v.calf ? ['wade'] : []), ...(v.other || []).filter((r) => OTHER_REGIONS.includes(r))];
   const ci = { kind: 'road', sleep: v.sleep, energy: v.energy, legs: v.legs, stress: v.stress, back: v.back, calf: v.calf, mood: 2, pain, at };
+  // ab v0.19.0, optional (ältere Check-ins haben sie nicht)
+  if (v.motivation) ci.motivation = v.motivation;
+  if (v.wellbeing) ci.wellbeing = v.wellbeing;
+  if (v.sleepH > 0) ci.sleepH = v.sleepH;
   if (v.back === 2 || v.calf === 2) ci.acute = true;
+  if (v.wellbeing === 1) ci.sick = true;
   ci.readiness = readiness(ci).score;
   return ci;
 }
@@ -148,9 +173,24 @@ export function readiness(ci) {
     if (d) factors.push({ key, label: `${def.label}: ${def.opts[ci[key]]}`, minus: d });
   }
   for (const r of (ci.pain || []).filter((x) => OTHER_REGIONS.includes(x))) factors.push({ key: r, label: `Beschwerden ${PAIN_LABELS[r]}`, minus: 10 });
+  if (ci.sleepH > 0 && ci.sleepH < 6) factors.push({ key: 'sleepH', label: `Nur ${String(ci.sleepH).replace('.', ',')} h geschlafen`, minus: 8 });
   const score = Math.max(0, 100 - factors.reduce((t, f) => t + f.minus, 0));
   return { score, factors };
 }
+
+/**
+ * Belastungsampel (§11): gruen | gelb | rot | unbekannt. Ohne Check-in immer „unbekannt“ – nichts wird angenommen.
+ * Grün ist keine medizinische Trainingsfreigabe.
+ */
+export function ampel(ci) {
+  if (!ci || ci.skipped) return 'unbekannt';
+  if (ci.acute || ci.stop || ci.sick) return 'rot';
+  const rd = readiness(ci);
+  // Gelb (§11): erhöhte Müdigkeit, schlechter oder zu kurzer Schlaf, Muskelkater, Beschwerden, niedriger Index
+  if (rd) return rd.score < READY_LIGHT || (ci.pain || []).length || rd.factors.some((f) => f.minus >= 8) ? 'gelb' : 'gruen';
+  return ci.energy === 1 || (ci.pain || []).length ? 'gelb' : 'gruen';
+}
+export const AMPEL_LABEL = { gruen: 'Grün', gelb: 'Gelb', rot: 'Rot', unbekannt: 'Unbekannt' };
 
 /**
  * Sicherheitsregeln auf Basis des heutigen Befindens. Reine Funktion, eigenständig testbar.
@@ -160,7 +200,36 @@ export function readiness(ci) {
 export function safety(p, date, planned = plannedType(p, date)) {
   const ci = checkinOf(p, date);
   const res = { type: planned, level: 'ok', avoid: new Set(), reasons: [], advice: '', light: false };
-  if (!ci || ci.skipped) return res;
+  // Kalender (ab v0.19.0): krank gemeldet → Pause; Tag nach Krankheit oder Beschwerden im letzten Training → vorsichtiger
+  const days = p.cal?.days || {};
+  if (days[date]?.status === 'krank') {
+    res.type = 'ruhe';
+    res.level = 'rest';
+    res.reasons.push('Im Kalender als krank eingetragen: heute Pause.');
+    res.advice = 'Mit Fieber, Infekt oder Schmerzen nicht trainieren. Wenn es nicht besser wird, ärztlich abklären lassen.';
+    return res;
+  }
+  if (days[date]?.status === 'frei') { res.type = 'ruhe'; res.reasons.push('Im Kalender als trainingsfrei eingetragen.'); return res; }
+  const prevSick = days[addDays(date, -1)]?.status === 'krank';
+  const lastRoad = (p.sessions || []).filter((s) => s.slot === ROAD_SLOT && s.date < date && s.date >= addDays(date, -3)).sort((a, b) => a.date.localeCompare(b.date)).at(-1);
+  if (!ci || ci.skipped) {
+    if (prevSick && !['ruhe', 'wettkampf', 'regen', 'mobil'].includes(planned)) {
+      res.type = planned === 'kraft' || planned === 'lauf' ? 'regen' : planned;
+      res.light = true; res.level = 'reduce';
+      res.reasons.push('Gestern krank: heute locker wieder einsteigen.');
+    } else if (lastRoad?.issue && !['ruhe', 'wettkampf'].includes(planned)) {
+      res.light = true; res.level = 'reduce';
+      res.reasons.push(`Beim letzten Training (${lastRoad.title || 'Einheit'}) hast du Beschwerden gemeldet: heute etwas leichter. Ein kurzer Check-in hilft, das genauer einzuschätzen.`);
+    }
+    return res;
+  }
+  if (ci.sick) {
+    res.type = 'ruhe';
+    res.level = 'rest';
+    res.reasons.push('Du fühlst dich krank oder unwohl: heute Pause.');
+    res.advice = 'Mit Krankheitssymptomen nicht trainieren. Wenn es nicht besser wird, ärztlich abklären lassen.';
+    return res;
+  }
   const pain = ci.pain || [];
   const key = pain.filter((r) => KEY_REGIONS.includes(r));
   for (const r of pain) for (const id of STRAIN[r] || []) res.avoid.add(id);
@@ -213,6 +282,8 @@ export function safety(p, date, planned = plannedType(p, date)) {
       res.light = true;
       res.reasons.push(`Bereitschaft ${rd.score}/100${why}: heute etwas leichter.`);
     }
+    if (prevSick && !res.light && !['ruhe', 'regen', 'mobil'].includes(res.type)) { res.light = true; res.reasons.push('Gestern krank: heute etwas leichter.'); }
+    if (lastRoad?.issue && !res.light && !['ruhe', 'regen', 'mobil'].includes(res.type)) { res.light = true; res.reasons.push('Beim letzten Training hast du Beschwerden gemeldet: heute etwas leichter.'); }
     if (res.reasons.length && res.level === 'ok') res.level = 'reduce';
     return res;
   }
@@ -313,7 +384,7 @@ const COOL = () => [st('waden', 30, 'Waden dehnen'), st('bauchatmung', 30, 'Durc
 /** Kurzes Beweglichkeitsprogramm für Regenerationstage (Hüfte, Brustwirbelsäule, Waden – rückenfreundlich). */
 const MOBILITY = () => [st('hueftoeffner', 30), st('vierfuessler', 6, 'langsam, Rücken bleibt flach'), st('brustdehnung', 30), st('waden', 30), st('bauchatmung', 60, 'ruhig atmen')];
 
-function build(type, p, date, { long = false, avoid = new Set(), lowEnergy = false } = {}) {
+function build(type, p, date, { long = false, avoid = new Set(), lowEnergy = false, maxSec = MAX_SEC } = {}) {
   const ph = p.road.phase;
   const w = weekInPhase(p, date);
   const f = lowEnergy ? 0.8 : 1;
@@ -396,12 +467,12 @@ function build(type, p, date, { long = false, avoid = new Set(), lowEnergy = fal
       .flatMap((id) => [1, 2].map((set) => ({ ...st(id, amt(id), set === 1 ? 'Abschluss – Satz 1' : 'Abschluss – Satz 2') })));
     const REST = 12;
     const mainOf = (n) => [...Array.from({ length: n }, (_, i) => roundOf(i + 1)).flat(), ...fin];
-    let rounds = lowEnergy ? 2 : 3;
-    const fits = (n) => total([...warm, ...mainOf(n), ...cool], REST) <= MAX_SEC;
-    while (rounds > 2 && !fits(rounds)) rounds--;
+    let rounds = lowEnergy ? 2 : maxSec > MAX_SEC ? 4 : 3;
+    const fits = (n) => total([...warm, ...mainOf(n), ...cool], REST) <= maxSec;
+    while (rounds > (maxSec < MAX_SEC ? 1 : 2) && !fits(rounds)) rounds--;
     while (!fits(rounds) && g > 0.5) g -= 0.1;
     const names = ids.map((id) => byId[id].name).join(' · ');
-    return { warm, main: mainOf(rounds), cool, rest: REST, name: `Kraftzirkel · ${rounds} Runden`, info: `${names}${fin.length ? ` · danach ${[...new Set(fin.map((x) => byId[x.id].name))].join(' und ')}` : ''}` };
+    return { warm, main: mainOf(rounds), cool, rest: REST, name: `Kraftzirkel · ${rounds} ${rounds === 1 ? 'Runde' : 'Runden'}`, info: `${names}${fin.length ? ` · danach ${[...new Set(fin.map((x) => byId[x.id].name))].join(' und ')}` : ''}` };
   }
   // Regeneration: locker auf der Rolle (oder gehen) und Beweglichkeit
   const mob = MOBILITY();
@@ -415,8 +486,10 @@ function build(type, p, date, { long = false, avoid = new Set(), lowEnergy = fal
 const total = (steps, rest) => steps.reduce((t, x) => t + exerciseSeconds(x), 0) + rest * Math.max(0, steps.length - 1);
 
 /** Hält die Einheit unter max Sekunden: erst Hauptteil von hinten kürzen, dann Zeitabschnitte strecken/stauchen. */
-export function fitSteps({ warm, main, cool, rest }, max) {
+export function fitSteps({ warm: warm0, main, cool: cool0, rest }, max) {
   let m = main.map((x) => ({ ...x }));
+  const warm = warm0.map((x) => ({ ...x }));
+  const cool = cool0.map((x) => ({ ...x }));
   const all = () => [...warm, ...m, ...cool];
   while (total(all(), rest) > max && m.length > 1) m.pop();
   if (total(all(), rest) > max) {
@@ -425,14 +498,49 @@ export function fitSteps({ warm, main, cool, rest }, max) {
     const T = timed.reduce((t, x) => t + x.amount, 0);
     if (T > over) timed.forEach((x) => { x.amount = Math.floor((x.amount * (T - over)) / T / 5) * 5; });
   }
+  // Immer noch zu lang (sehr kurze Zeitwahl): auch lange Zeitabschnitte beim Ein- und Ausleiten stauchen, nie unter 30 s
+  if (total(all(), rest) > max) {
+    const over = total(all(), rest) - max;
+    const timed = [...warm, ...cool].filter((x) => exerciseSeconds(x) && x.amount >= 120 && !x.unit && ['rolle', 'gehen', 'zuegiggehen', 'langsamgehen'].includes(x.id));
+    const T = timed.reduce((t, x) => t + x.amount, 0);
+    if (T) timed.forEach((x) => { x.amount = Math.max(30, Math.floor((x.amount * Math.max(0, T - over)) / T / 5) * 5); });
+  }
   return all();
+}
+
+/** Wählbare Zeit für heute (Minuten). */
+export const TIME_CHOICES = [5, 10, 15, 20, 30, 45, 60];
+/** Höchstens so lange, wenn das Befinden angepasst ist (keine langen Einheiten an Warntagen). */
+export const REDUCED_MAX_MIN = 20;
+
+/**
+ * Mehr Zeit sinnvoll füllen – ohne mehr Laufen oder mehr Last für Rücken und Wade:
+ * Rolle bekommt Grundlage, Gehen wird länger, beim Geh-Lauf kommt zügiges Gehen dazu, Regeneration wird länger locker.
+ */
+function extend(type, p, parts, max) {
+  const cur = total([...parts.warm, ...parts.main, ...parts.cool], parts.rest);
+  const rem = Math.floor((max - cur) / 15) * 15;
+  if (rem < 90) return parts;
+  const out = { ...parts, warm: [...parts.warm], main: [...parts.main], cool: [...parts.cool] };
+  if (type === 'rad') out.main.push(radStep(p, [rem, 65, 75, 'Grundlage, Sprechtempo']));
+  else if (type === 'gehen' || type === 'zuegig') out.main = out.main.map((x, i) => (i === 0 ? { ...x, amount: x.amount + rem } : x));
+  else if (type === 'lauf') out.main.push(st('zuegiggehen', rem, 'zügig gehen – der Laufanteil bleibt wie geplant'));
+  else if (type === 'kraft') {
+    if (p.road.gear?.rolle) out.cool.unshift(radStep(p, [rem, 55, 70, 'locker ausrollen nach dem Zirkel']));
+    else out.cool.unshift(st('zuegiggehen', rem, 'zügig gehen nach dem Zirkel'));
+  } else if (type === 'regen' || type === 'mobil') {
+    if (p.road.gear?.rolle) out.warm.unshift(radStep(p, [rem, 45, 55, 'ganz locker']));
+    else out.warm.unshift(st('langsamgehen', rem, 'locker gehen'));
+  }
+  return out;
 }
 
 /**
  * Die Einheit für einen Tag. Ergebnis ist im Format des Players (wie challenges.js), dazu:
- * type (tatsächlich), planned, level, reasons, advice, long.
+ * type (tatsächlich), planned, level, reasons, advice, long, wanted (gewählte Minuten oder null).
+ * minutes: verfügbare Zeit 5–60 (sonst aus p.cal.time[date]); an angepassten Tagen höchstens 20 Minuten.
  */
-export function sessionFor(p, date, { long = false } = {}) {
+export function sessionFor(p, date, { long = false, minutes = null } = {}) {
   const planned = plannedType(p, date);
   const safe = safety(p, date, planned);
   const type = safe.type;
@@ -441,14 +549,19 @@ export function sessionFor(p, date, { long = false } = {}) {
     return { ...base, title: TYPES[type].title, icon: TYPES[type].icon, steps: [], rest: 0, rounds: 1, durationSec: 0, minutes: 0 };
   }
   const ci = checkinOf(p, date);
-  const allowLong = long && ['rad', 'gehen', 'zuegig', 'lauf'].includes(type) && safe.level === 'ok';
-  const parts = build(type, p, date, { long: allowLong, avoid: safe.avoid, lowEnergy: safe.light || (ci?.kind !== 'road' && ci?.energy === 1) });
+  const wanted = minutes ?? p.cal?.time?.[date]?.min ?? null;
+  const allowLong = !wanted && long && ['rad', 'gehen', 'zuegig', 'lauf'].includes(type) && safe.level === 'ok';
+  let max = allowLong ? LONG_SEC : MAX_SEC;
+  if (wanted) max = Math.max(5, Math.min(wanted, safe.level === 'ok' ? 60 : REDUCED_MAX_MIN)) * 60;
+  let parts = build(type, p, date, { long: allowLong, avoid: safe.avoid, lowEnergy: safe.light || (ci?.kind !== 'road' && ci?.energy === 1), maxSec: max });
   parts.main = parts.main.filter((x) => !safe.avoid.has(x.id));
   if (!parts.main.length) parts.main = build('regen', p, date).main;
-  const steps = fitSteps(parts, allowLong ? LONG_SEC : MAX_SEC);
+  if (max <= 10 * 60) parts = { ...parts, warm: parts.warm.slice(0, 1), cool: parts.cool.slice(-1) }; // kurze Zeit: knapp ein- und ausleiten
+  if (max > MAX_SEC && !allowLong) parts = extend(type, p, parts, max);
+  const steps = fitSteps(parts, max);
   const title = parts.name || (allowLong ? `${TYPES[type].title} (lang)` : TYPES[type].title);
   const rounds = Math.max(1, ...steps.map((s) => s.round || 1));
-  return { ...base, long: allowLong, info: parts.info || '', readiness: readiness(ci)?.score ?? null, ...summarize(ROAD_SLOT, title, TYPES[type].icon, steps, parts.rest, rounds), type, planned };
+  return { ...base, long: allowLong, wanted, capped: !!wanted && safe.level !== 'ok' && wanted > REDUCED_MAX_MIN, info: parts.info || '', readiness: readiness(ci)?.score ?? null, ...summarize(ROAD_SLOT, title, TYPES[type].icon, steps, parts.rest, rounds), type, planned };
 }
 
 /** Lohnt sich ein Hinweis auf längere Einheiten? (5 km dauern zu Beginn eher 35–45 Minuten.) */
