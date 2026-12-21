@@ -1402,3 +1402,19 @@ a.road-week:focus-visible { outline: 3px solid var(--primary); outline-offset: 3
 .heat i.h3 { background: color-mix(in srgb, var(--viz-1) 82%, var(--surface-2)); }
 .heat i.h4 { background: var(--viz-1); }
 .day-nav #c-prev svg { transform: rotate(180deg); }
+
+/* ---------- v0.20.0: Import ---------- */
+.drop { border: 2px dashed var(--line); transition: border-color .2s, background .2s; }
+.drop.over { border-color: var(--primary); background: var(--surface-2); }
+.drop label.btn { display: inline-flex; cursor: pointer; }
+.drop input[type=file]:focus-visible + .small, .drop label.btn:focus-within { outline: 3px solid var(--primary); }
+.panel code { font-size: .85em; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
+.imp-list { list-style: none; margin: var(--s3) 0; padding: 0; display: grid; gap: 8px; max-height: 70vh; overflow-y: auto; }
+.imp-list li { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s3); border: 1px solid var(--line); border-radius: 12px; }
+.imp-list li.off { opacity: .55; }
+.imp-list .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.imp-ctl { display: grid; gap: 6px; min-width: 150px; }
+.imp-ctl select { min-height: 40px; font-size: var(--t-sm); }
+@media (max-width: 560px) { .imp-list li { flex-direction: column; } .imp-ctl { width: 100%; grid-template-columns: 1fr 1fr; } }
+.warn-box { margin: 0 0 var(--s3); padding: var(--s3); border-radius: 12px; background: var(--surface-2); border-left: 3px solid var(--accent); }
+.warn-box summary { cursor: pointer; font-weight: 650; }

@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { enc, pack, makeFit, TCX, CSV, makeZip } from '../tests/helpers/import-fixtures.mjs';
 
 const [proj = '.', out = join(tmpdir(), 'aufwind-road'), width = '412', theme = 'dark'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
@@ -339,6 +340,43 @@ try {
   log('ICS:', ics.split('\r\n').length + ' Zeilen, ' + (ics.match(/BEGIN:VEVENT/g) || []).length + ' Einträge, RRULE: ' + /RRULE/.test(ics));
   await click('#c-ics'); await sleep(300);
   log('Export-Meldung:', await text('.toast'));
+
+  // 6e) Import (v0.20.0): Strava-ZIP + Einzeldatei, Vorschau, Doppelte, Verbinden, Übernahme, Kalender, Rückgängig
+  {
+    const zip = await makeZip([['activities.csv', enc.encode(CSV), 8], ['activities/111.fit.gz', await pack(makeFit(), 'gzip'), 0], ['activities/999.tcx', enc.encode(TCX), 8]]);
+    const b64 = (u8) => Buffer.from(u8).toString('base64');
+    const files = [['export_123.zip', b64(zip)], ['fahrt.fit', b64(makeFit())], ['notiz.txt', b64(enc.encode('x'))]];
+    await patch(`(p, day) => {
+      p.imports = [];
+      p.sessions = p.sessions.filter((s) => s.slot !== 'import');
+      p.sessions.push({ id: 'rolle20', date: '2026-12-20', slot: 'road', type: 'rad', title: 'Rolle: Tempo 3 × 2½ Min', durationSec: 840, feedback: 'passt', at: '2026-12-20T18:00:00Z' });
+    }`);
+    await nav('#/import');
+    await shot('r23-import-leer', false);
+    await ev(`(() => { const dt = new DataTransfer(); for (const [n, d] of ${JSON.stringify(files)}) dt.items.add(new File([Uint8Array.from(atob(d), (c) => c.charCodeAt(0))], n)); const i = document.querySelector('#imp-file'); i.files = dt.files; i.dispatchEvent(new Event('change')); })()`);
+    for (let k = 0; k < 30 && !(await exists('#imp-preview')); k++) await sleep(200);
+    log('Vorschau:', (await text('#imp-preview .imp-list')).slice(0, 400));
+    log('Hinweise:', await text('#imp-preview .warn-box summary'));
+    log('Aktionen:', JSON.stringify(await ev(`[...document.querySelectorAll('select[data-act]')].map((s) => s.value)`)));
+    log('Knopf:', await text('#imp-go'));
+    await shot('r24-import-vorschau');
+    await click('#imp-go'); await sleep(800);
+    const st = (await state()).profiles[0];
+    log('Übernommen:', JSON.stringify(st.sessions.filter((x) => x.slot === 'import').map((x) => ({ t: x.title, d: x.date, sp: x.sport, m: x.metrics?.avgPower ?? x.metrics?.avgHr }))));
+    log('Verbunden:', JSON.stringify(st.sessions.filter((x) => x.id === 'rolle20').map((x) => ({ imp: !!x.importId, m: x.metrics }))));
+    log('Verlauf:', await text('#imp-preview') || await text('.panel:last-of-type'));
+    const streams = await ev(`new Promise((res) => { const r = indexedDB.open('aufwind'); r.onsuccess = () => { const tx = r.result.transaction('streams'); const q = tx.objectStore('streams').count(); q.onsuccess = () => res(q.result); }; r.onerror = () => res(-1); })`);
+    log('Verläufe in IndexedDB:', streams);
+    await nav('#/kalender/woche');
+    await ev(`location.hash = '#/kalender/monat'`); await sleep(400);
+    await ev(`document.querySelector('[data-day="2026-12-20"]')?.click()`); await sleep(500);
+    log('Kalendertag 20.12.:', (await ev(`[...document.querySelectorAll('.panel')].map((x) => x.textContent.replace(/\s+/g, ' ')).find((t) => t.includes('Erledigt'))`) || '').slice(0, 260));
+    await shot('r25-kalender-import', false);
+    await nav('#/import');
+    await ev(`document.querySelector('[data-undo]').click()`); await sleep(800);
+    const st2 = (await state()).profiles[0];
+    log('Nach Rückgängig:', JSON.stringify({ imports: st2.sessions.filter((x) => x.slot === 'import').length, rolle: st2.sessions.find((x) => x.id === 'rolle20')?.metrics ?? null, undone: st2.imports[0].undone }));
+  }
 
   // 7) Profil: Road-Bereich + beenden
   await patch(`(p) => { p.checkins = {}; }`);

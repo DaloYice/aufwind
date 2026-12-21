@@ -26,9 +26,11 @@ import { renderBody, weightSheet, weightTileHTML } from './views/body.js';
 import { renderFood, foodTileHTML } from './views/food.js';
 import { renderCalendar, openAlternatives } from './views/calendar.js';
 import * as cal from './core/calendar.js';
+import { renderImport, metricLine } from './views/import.js';
+import { SPORT_TYPE } from './core/importers.js';
 import { startReminders, enableNotifications, notifySupported, pushSupport, pushActive, enablePush, disablePush, syncPush, reportDone } from './reminders.js';
 
-const VERSION = '0.19.0';
+const VERSION = '0.20.0';
 const SLOT_NAMES = { morning: 'Morgen-Challenge', evening: 'Abend-Challenge', program: 'Programm', extra: 'Andere Bewegung', custom: 'Training nach Wunsch', road: 'Road to 5K' };
 const view = $('#view');
 const tabbar = $('#tabbar');
@@ -118,8 +120,8 @@ function updateGoButton() {
 $('#tab-go')?.addEventListener('click', () => { haptic(10); goNow(); });
 
 // ---------- Router ----------
-const routes = { heute: renderToday, uebungen: renderLibrary, welt: renderWorld, fortschritt: renderProgress, profil: renderProfile, neu: renderOnboarding, koerper: renderKoerper, ernaehrung: renderErnaehrung, kalender: renderKalender, mehr: renderMore };
-const TAB_OF = { welt: 'uebungen', fortschritt: 'mehr', profil: 'mehr', ernaehrung: 'koerper', kalender: 'uebungen' };
+const routes = { heute: renderToday, uebungen: renderLibrary, welt: renderWorld, fortschritt: renderProgress, profil: renderProfile, neu: renderOnboarding, koerper: renderKoerper, ernaehrung: renderErnaehrung, kalender: renderKalender, import: renderImporte, mehr: renderMore };
+const TAB_OF = { welt: 'uebungen', fortschritt: 'mehr', profil: 'mehr', ernaehrung: 'koerper', kalender: 'uebungen', import: 'mehr' };
 
 // ---------- Navigation (ab v0.17.0) ----------
 // Handy: Tabbar Heute · Training · Start · Körper · Mehr. PC (ab 1000 px): Seitenleiste mit denselben Gruppen.
@@ -129,7 +131,7 @@ const NAV = [
   { group: 'Training', items: [['uebungen', 'Training & Übungen', 'dumbbell'], ['kalender', 'Kalender', 'calendar']] },
   { group: 'Körper', items: [['koerper', 'Gewicht & Maße', 'scale'], ['ernaehrung', 'Ernährung', 'leaf']] },
   { group: 'Auswertung', items: [['fortschritt', 'Fortschritt', 'chart']] },
-  { group: 'Konto', items: [['profil', 'Profil & Einstellungen', 'user']] },
+  { group: 'Konto', items: [['import', 'Import', 'download'], ['profil', 'Profil & Einstellungen', 'user']] },
 ];
 function renderSidenav(active) {
   const nav = $('#sidenav');
@@ -151,6 +153,7 @@ function renderMore(p) {
     ['fortschritt', 'Fortschritt', 'Wochenübersicht, Einheiten, Bestwerte und Abzeichen', 'chart'],
     ['koerper', 'Gewicht & Maße', 'Gewicht mit 7-Tage-Schnitt, Zwischenziele, Bauchumfang und weitere Werte', 'scale'],
     ['ernaehrung', 'Ernährung & Trinken', 'Mahlzeiten, eigene Lebensmittel und Rezepte, Makros, Wochenübersicht', 'leaf'],
+    ['import', 'Import', 'Strava-Dateien und -Export (FIT, TCX, GPX, CSV, ZIP) – lokal, mit Vorschau', 'download'],
     ['profil', 'Profil & Einstellungen', 'Persönliche Angaben, Erinnerungen, Darstellung, Geräte-Abgleich, Sicherung', 'user'],
   ];
   view.innerHTML = `<header class="page-head"><div class="eyebrow">Mehr</div><h1>Alle Bereiche</h1></header>
@@ -162,6 +165,9 @@ function renderMore(p) {
 
 function renderKoerper(p, arg) {
   renderBody(view, p, { finishUpdate, rerender: () => { const y = scrollY; renderKoerper(store.activeProfile(), arg); scrollTo(0, y); } }, arg);
+}
+function renderImporte(p) {
+  renderImport(view, p, { finishUpdate, rerender: () => { const y = scrollY; renderImporte(store.activeProfile()); scrollTo(0, y); } });
 }
 function renderKalender(p, arg) {
   renderCalendar(view, p, { finishUpdate, rerender: () => { const y = scrollY; renderKalender(store.activeProfile(), arg); scrollTo(0, y); } }, arg);
@@ -516,7 +522,8 @@ function renderToday(p) {
 
 // ---------- Road to 5K (ab v0.14.0) ----------
 const TYPE_SHORT = { rad: 'Rolle', gehen: 'Gehen', zuegig: 'Zügig', lauf: 'Lauf', kraft: 'Kraft', mobil: 'Mobil', regen: 'Locker', ruhe: 'Ruhe', wettkampf: 'Rennen' };
-const roadDoneToday = (p, today) => p.sessions.filter((x) => x.date === today && x.slot === road.ROAD_SLOT && !x.partial);
+// Erledigt: Road-Einheit oder importierte Aktivität der geplanten Art (z. B. Zwift-Fahrt am Rad-Tag)
+const roadDoneToday = (p, today, type) => p.sessions.filter((x) => x.date === today && !x.partial && (x.slot === road.ROAD_SLOT || (x.slot === 'import' && type && (SPORT_TYPE[x.sport] === type || (type === 'zuegig' && x.sport === 'gehen')))));
 
 /** Kopf: Phasenleiste (5 Abschnitte) und Countdown. Tippen öffnet Phase & Kriterien. */
 function roadHead(p, today) {
@@ -534,7 +541,7 @@ function roadHead(p, today) {
 function roadSessionCard(p, today) {
   const s = road.sessionFor(p, today);
   const T = road.TYPES[s.type];
-  const done = roadDoneToday(p, today);
+  const done = roadDoneToday(p, today, s.type);
   const reasons = s.reasons.length ? `<ul class="road-reasons">${s.reasons.map((r) => `<li>${ICON.heart}<span>${esc(r)}</span></li>`).join('')}</ul>` : '';
   if (s.level === 'stop') {
     return `<section class="card road-today stop"><div class="slot-label">Heute</div><h2>Heute keine Belastung</h2>${reasons}<p class="small">${esc(s.advice)}</p>

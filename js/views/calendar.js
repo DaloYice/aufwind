@@ -6,6 +6,7 @@ import { now } from '../core/records.js';
 import * as R from '../core/road.js';
 import * as C from '../core/calendar.js';
 import { ICON } from '../icons.js';
+import { metricLine } from './import.js';
 
 let mode = 'woche';
 let focus = null; // angezeigter Tag (null = heute)
@@ -97,7 +98,7 @@ function dayHTML(p, d, today) {
       ${fixed ? '<p class="small muted" style="margin:6px 0 0">Wettkampftag und Vortag bleiben fest.</p>' : ''}
     </section>` : ''}
     <section class="panel"><div class="panel-head"><h2>Erledigt</h2><span class="small muted">${info.minutes ? `${info.minutes} Min` : ''}</span></div>
-      ${info.sessions.length ? `<ul class="food-list">${info.sessions.map((x) => `<li><span class="grow"><b>${esc(x.title || 'Bewegung')}</b><br><span class="small muted">${Math.round((x.durationSec || 0) / 60)} Min${x.partial ? ' · Teil' : ''}${x.rated === 'beschwerden' || x.issue ? ' · Beschwerden gemeldet' : x.feedback ? ` · ${{ leicht: 'zu leicht', passt: 'angemessen', schwer: 'zu anstrengend' }[x.feedback] || ''}` : ''}</span></span></li>`).join('')}</ul>`
+      ${info.sessions.length ? `<ul class="food-list">${info.sessions.map((x) => `<li><span class="grow"><b>${esc(x.title || 'Bewegung')}</b><br><span class="small muted">${Math.round((x.durationSec || 0) / 60)} Min${x.partial ? ' · Teil' : ''}${x.rated === 'beschwerden' || x.issue ? ' · Beschwerden gemeldet' : x.feedback ? ` · ${{ leicht: 'zu leicht', passt: 'angemessen', schwer: 'zu anstrengend' }[x.feedback] || ''}` : ''}${x.src?.startsWith('import') || x.importId ? ` · <span class="chip est">${x.slot === 'import' ? 'Import' : 'mit Importdaten'}</span>` : ''}${x.metrics ? `<br>${esc(metricLine(x.metrics))}` : ''}</span></span></li>`).join('')}</ul>`
         : `<p class="muted small" style="margin:0">${d > today ? 'Noch in der Zukunft.' : 'Nichts erfasst.'}</p>`}
     </section>
     <section class="panel"><div class="panel-head"><h2>Eigene Einheiten & Termine</h2></div>

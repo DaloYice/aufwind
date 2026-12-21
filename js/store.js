@@ -37,6 +37,8 @@ export function migrate(p) {
   p.cal ??= emptyCal();
   for (const k of ['days', 'plan', 'time']) p.cal[k] ||= {};
   p.cal.events ||= [];
+  // Importverlauf (ab v0.20.0): je Import Datum, Quelle, Anzahl, Datei-Prüfsummen (für „schon importiert“)
+  p.imports ||= [];
   for (const k of ['foods', 'recipes', 'templates']) p.food[k] ||= [];
   p.food.log ||= {};
   p.food.goals ??= null;

@@ -6,6 +6,7 @@
 import { addDays, diffDays, fromKey, toKey } from './dates.js';
 import { now, alive } from './records.js';
 import { TYPES, ROAD_SLOT, plannedType, basePlannedType, daysToRace } from './road.js';
+import { SPORT_TYPE } from './importers.js';
 
 export const STATUS = { urlaub: 'Urlaub', krank: 'Krank', frei: 'Trainingsfrei' };
 export const STATE_LABEL = {
@@ -140,7 +141,8 @@ export function dayInfo(p, date, today = toKey()) {
   const ov = p.cal?.plan?.[date];
   const changed = roadOn && (type !== base || (ov?.type && ov.why !== 'reset'));
   const rd = roadDone(p, date);
-  const full = rd.find((s) => !s.partial);
+  // Importierte Aktivität der passenden Art (z. B. Rolle am Rad-Tag) zählt wie die geplante Einheit
+  const full = rd.find((s) => !s.partial) || (type && sessions.find((s) => s.slot === 'import' && (SPORT_TYPE[s.sport] === type || (type === 'zuegig' && s.sport === 'gehen'))));
   let state;
   if (type === 'wettkampf') state = 'wettkampf';
   else if (status === 'krank') state = 'krank';
