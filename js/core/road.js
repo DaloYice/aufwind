@@ -370,8 +370,25 @@ function radStep(p, [sec, lo, hi, cue]) {
   const ftp = Number(p.road.gear?.ftp) || 0;
   const smart = p.road.gear?.smart !== false;
   const load = ftp && smart ? `${Math.round((lo * ftp) / 500) * 5}–${Math.round((hi * ftp) / 500) * 5} W` : `Anstrengung ${RPE(lo)}/10`;
-  return st('rolle', sec, [ZONE(lo), load, cue !== ZONE(lo) ? cue : ''].filter(Boolean).join(' · '));
+  return { ...st('rolle', sec, [ZONE(lo), load, cue !== ZONE(lo) ? cue : ''].filter(Boolean).join(' · ')), pct: [lo, hi] };
 }
+
+const RAD_WARM = [[90, 50, 60, 'einrollen'], [90, 65, 75, 'steigern']];
+const RAD_COOL = [[60, 45, 55, 'ausrollen']];
+/**
+ * Rollen-Workouts als Bibliothek (für Zwift-Export und Übersicht): [Sekunden, %FTP von, %FTP bis, Hinweis].
+ * from = ab welcher Phase sie im Plan vorkommen.
+ */
+export function radWorkouts() {
+  return [
+    { id: 'regen', name: 'Regeneration 15 Min', kind: 'Regeneration', from: 1, parts: [[900, 45, 55, 'ganz locker, 85–90 U/min']] },
+    { id: 'grundlage', name: 'Grundlage 25 Min', kind: 'Grundlage', from: 1, parts: [...RAD_WARM, [1380, 65, 75, 'Sprechtempo, 85–95 U/min'], ...RAD_COOL] },
+    { id: 'gleichmaessig', name: 'Gleichmäßig 20 Min', kind: 'Gleichmäßige Belastung', from: 1, parts: [...RAD_WARM, [1200, 70, 78, 'gleichmäßig, 90 U/min'], ...RAD_COOL] },
+    ...RAD_IDS.map((id) => ({ id, name: RAD[id].name, kind: { kadenz: 'Trittfrequenz', tempo: 'Tempo', sweetspot: 'Tempo', schwelle: 'Intervalle', vo2: 'Intervalle', sprints: 'Intervalle', ueberunter: 'Intervalle' }[id], from: RAD[id].from, parts: [...RAD_WARM, ...RAD[id].main, ...RAD_COOL] })),
+  ];
+}
+/** Abschnitte einer geplanten Aufwind-Einheit als [Sekunden, %von, %bis, Hinweis] (andere Schritte: null). */
+export const planParts = (steps) => steps.map((s) => [s.amount, s.pct?.[0] ?? null, s.pct?.[1] ?? null, s.label || '']);
 
 /** Kurzbeschreibung der Rollen-Einheit für die Heute-Karte. */
 function radInfo(p, name, main) {

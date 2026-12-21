@@ -31,6 +31,8 @@ export const ICON = {
   scale: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 9a5.5 5.5 0 0 1 8 0l-2 2.5a2.5 2.5 0 0 0-4 0z"/>'),
   body: svg('<circle cx="12" cy="4.5" r="2"/><path d="M5 8.5c2.3.8 4.6 1.2 7 1.2s4.7-.4 7-1.2M12 9.7V15M12 15l-3 6M12 15l3 6"/>'),
   more: svg('<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'),
+  bike: svg('<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5L9 9h6l3.5 7.5M9 9l3.5 7.5h-7M13.5 5.5H16l-1 3.5"/>'),
+  run: svg('<circle cx="14" cy="4.5" r="1.8"/><path d="M8 20.5l3.2-5.2-2.4-3 2.2-4.3 3.2 3.2h3.3M11.2 15.3l3.3 2v3.2M8.8 8L6 10.5"/>'),
   download: svg('<path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/>'),
   calendar: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
   menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),

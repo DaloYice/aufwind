@@ -142,7 +142,7 @@ export function dayInfo(p, date, today = toKey()) {
   const changed = roadOn && (type !== base || (ov?.type && ov.why !== 'reset'));
   const rd = roadDone(p, date);
   // Importierte Aktivität der passenden Art (z. B. Rolle am Rad-Tag) zählt wie die geplante Einheit
-  const full = rd.find((s) => !s.partial) || (type && sessions.find((s) => s.slot === 'import' && (SPORT_TYPE[s.sport] === type || (type === 'zuegig' && s.sport === 'gehen'))));
+  const full = rd.find((s) => !s.partial) || (type && sessions.find((s) => (s.slot === 'import' || s.slot === 'lauftimer') && (SPORT_TYPE[s.sport] === type || (type === 'zuegig' && s.sport === 'gehen'))));
   let state;
   if (type === 'wettkampf') state = 'wettkampf';
   else if (status === 'krank') state = 'krank';

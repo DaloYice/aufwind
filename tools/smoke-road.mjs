@@ -370,12 +370,57 @@ try {
     await nav('#/kalender/woche');
     await ev(`location.hash = '#/kalender/monat'`); await sleep(400);
     await ev(`document.querySelector('[data-day="2026-12-20"]')?.click()`); await sleep(500);
-    log('Kalendertag 20.12.:', (await ev(`[...document.querySelectorAll('.panel')].map((x) => x.textContent.replace(/\s+/g, ' ')).find((t) => t.includes('Erledigt'))`) || '').slice(0, 260));
+    log('Kalendertag 20.12.:', (await ev(`[...document.querySelectorAll('.panel')].map((x) => x.textContent.replace(/\\s+/g, ' ')).find((t) => t.includes('Erledigt'))`) || '').slice(0, 260));
     await shot('r25-kalender-import', false);
     await nav('#/import');
     await ev(`document.querySelector('[data-undo]').click()`); await sleep(800);
     const st2 = (await state()).profiles[0];
     log('Nach Rückgängig:', JSON.stringify({ imports: st2.sessions.filter((x) => x.slot === 'import').length, rolle: st2.sessions.find((x) => x.id === 'rolle20')?.metrics ?? null, undone: st2.imports[0].undone }));
+  }
+
+  // 6f) Rolle & Laufen (v0.21.0): zwei Zwift-Fahrten + ein Lauf importieren, FTP, Vergleich, Detail mit Verläufen, Zwift-Export, Timer, Lauf ergänzen
+  {
+    const b64 = (u8) => Buffer.from(u8).toString('base64');
+    const files = [['z1.fit', b64(makeFit({ start: Date.UTC(2026, 10, 22, 17, 0, 0), seconds: 1500 }))], ['z2.fit', b64(makeFit({ start: Date.UTC(2026, 11, 6, 17, 0, 0), seconds: 1500 }))],
+      ['lauf.fit', b64(makeFit({ start: Date.UTC(2026, 11, 19, 8, 0, 0), seconds: 900, sport: 1, sub: 0, power: false }))]];
+    await nav('#/import');
+    await ev(`(() => { const dt = new DataTransfer(); for (const [n, d] of ${JSON.stringify(files)}) dt.items.add(new File([Uint8Array.from(atob(d), (c) => c.charCodeAt(0))], n)); const i = document.querySelector('#imp-file'); i.files = dt.files; i.dispatchEvent(new Event('change')); })()`);
+    for (let k = 0; k < 30 && !(await exists('#imp-go')); k++) await sleep(200);
+    await click('#imp-go'); await sleep(800);
+    await nav('#/rolle');
+    log('Rolle ohne FTP:', (await text('.panel')).slice(0, 160));
+    await click('#ftp-edit'); await sleep(300);
+    await fill('#f-w', '200'); await click('#f-save'); await sleep(500);
+    const st = (await state()).profiles[0];
+    log('FTP gespeichert:', JSON.stringify({ ftp: st.road?.gear?.ftp, src: st.road?.gear?.ftpSrc }));
+    log('Zonen:', await ev(`document.querySelectorAll('.e-zones tbody tr').length`));
+    log('Vergleich:', (await ev(`[...document.querySelectorAll('.panel')].find((x) => x.textContent.includes('Vergleich über die Zeit'))?.textContent.replace(/\\s+/g, ' ').slice(0, 260)`)));
+    log('Punkte im Vergleich:', await ev(`[...document.querySelectorAll('.panel')].find((x) => x.textContent.includes('Vergleich über die Zeit'))?.querySelectorAll('.dot').length`));
+    log('Fahrten:', await ev(`document.querySelectorAll('.e-list li').length`), '· Zwift-Knöpfe:', await ev(`document.querySelectorAll('[data-zwo]').length`));
+    await shot('r26-rolle');
+    const rid = st.sessions.find((x) => x.slot === 'import' && x.sport === 'rolle').id;
+    await nav(`#/einheit/${rid}`); await sleep(800);
+    log('Detail Rolle:', (await text('.e-vals')).slice(0, 220));
+    log('Diagramme:', await ev(`document.querySelectorAll('.e-stream').length`), '· Zonenbalken:', await ev(`document.querySelectorAll('.e-zonebars li').length`));
+    await shot('r27-einheit-rolle');
+    await nav('#/lauf');
+    log('Lauf:', (await text('.kpi-strip')));
+    log('Timer-Hinweis:', (await text('#timer .trend-note')) || '–');
+    await click('#sh-add'); await sleep(300); await fill('#s-n', 'Testschuh'); await click('#s-save'); await sleep(400);
+    // Timer bis zum Ende durchklicken (Phase 1: Hinweis „ab Phase 3“, Start trotzdem möglich)
+    await ev(`(() => { const r = document.querySelector('#t-reps'); r.value = '2'; r.dispatchEvent(new Event('change')); })()`); await sleep(300);
+    await click('#t-go'); await sleep(500);
+    await ev(`document.querySelector('.player [data-act="start"]')?.click()`); await sleep(400);
+    for (let k = 0; k < 20 && !(await exists('.player [data-fb]')); k++) { await ev(`(document.querySelector('.player [data-act="next"]') || document.querySelector('.player [data-act="skip"]'))?.click()`); await sleep(250); }
+    await click('.player [data-fb="passt"]'); await sleep(700);
+    log('Nach Timer Ergänzen offen:', await exists('#r-save'));
+    await fill('#r-d', '1.6'); await ev(`document.querySelector('#r-sh').value = document.querySelector('#r-sh option:last-child').value`); await ev(`document.querySelector('#r-s').value = 'wald'`);
+    await click('[data-rpe="5"]'); await click('#r-save'); await sleep(500);
+    const st3 = (await state()).profiles[0];
+    log('Timer-Lauf:', JSON.stringify(st3.sessions.filter((x) => x.slot === 'lauftimer').map((x) => ({ t: x.title, wr: x.walkRun, run: x.run, rpe: x.rpe }))));
+    log('Import-Lauf Gehanteil:', JSON.stringify(st3.sessions.find((x) => x.slot === 'import' && x.sport === 'lauf')?.metrics?.walkRun));
+    log('Schuh-km:', await text('.panel:last-of-type .food-list'));
+    await shot('r28-lauf');
   }
 
   // 7) Profil: Road-Bereich + beenden

@@ -6,6 +6,7 @@ import { toKey } from './dates.js';
 export const SPORT_LABEL = { rad: 'Radfahren', rolle: 'Rolle / indoor', lauf: 'Laufen', gehen: 'Gehen / Wandern', kraft: 'Kraft / Fitness', sonst: 'Sonstiges' };
 /** Sportart der App → Tagesart im Road-Plan (für „absolviert“ im Kalender). */
 export const SPORT_TYPE = { rad: 'rad', rolle: 'rad', lauf: 'lauf', gehen: 'gehen', kraft: 'kraft' };
+import { streamMetrics } from './endurance.js';
 const STEP = 5; // Sekunden je Verlaufspunkt
 
 // ---------- Hilfen ----------
@@ -431,7 +432,10 @@ export function checkDuplicates(p, items) {
 }
 
 /** Messwerte, die eine Einheit übernimmt (nur vorhandene). */
-export const metricsOf = (a) => Object.fromEntries(['distanceM', 'elevGain', 'kcal', 'avgHr', 'maxHr', 'avgPower', 'maxPower', 'avgCad', 'elapsedSec'].filter((k) => a[k] != null).map((k) => [k, a[k]]));
+export const metricsOf = (a) => ({
+  ...Object.fromEntries(['distanceM', 'elevGain', 'kcal', 'avgHr', 'maxHr', 'avgPower', 'maxPower', 'avgCad', 'elapsedSec'].filter((k) => a[k] != null).map((k) => [k, a[k]])),
+  ...(a.stream ? streamMetrics(a.stream, a.sport) : {}), // NP, Watt je Puls, Entkopplung, Gehanteil (ab v0.21.0)
+});
 
 /** Neue Einheit aus einer importierten Aktivität. */
 export function sessionFromImport(a, importId, source = 'strava') {

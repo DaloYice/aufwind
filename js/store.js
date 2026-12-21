@@ -39,6 +39,8 @@ export function migrate(p) {
   p.cal.events ||= [];
   // Importverlauf (ab v0.20.0): je Import Datum, Quelle, Anzahl, Datei-Prüfsummen (für „schon importiert“)
   p.imports ||= [];
+  // Laufschuhe (ab v0.21.0): { id, name, since, retired, at }
+  p.shoes ||= [];
   for (const k of ['foods', 'recipes', 'templates']) p.food[k] ||= [];
   p.food.log ||= {};
   p.food.goals ??= null;

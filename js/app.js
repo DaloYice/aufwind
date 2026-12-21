@@ -27,10 +27,12 @@ import { renderFood, foodTileHTML } from './views/food.js';
 import { renderCalendar, openAlternatives } from './views/calendar.js';
 import * as cal from './core/calendar.js';
 import { renderImport, metricLine } from './views/import.js';
+import { renderRolle, renderLauf, renderEinheit } from './views/endurance.js';
+import { walkRunOf } from './core/endurance.js';
 import { SPORT_TYPE } from './core/importers.js';
 import { startReminders, enableNotifications, notifySupported, pushSupport, pushActive, enablePush, disablePush, syncPush, reportDone } from './reminders.js';
 
-const VERSION = '0.20.0';
+const VERSION = '0.21.0';
 const SLOT_NAMES = { morning: 'Morgen-Challenge', evening: 'Abend-Challenge', program: 'Programm', extra: 'Andere Bewegung', custom: 'Training nach Wunsch', road: 'Road to 5K' };
 const view = $('#view');
 const tabbar = $('#tabbar');
@@ -120,15 +122,15 @@ function updateGoButton() {
 $('#tab-go')?.addEventListener('click', () => { haptic(10); goNow(); });
 
 // ---------- Router ----------
-const routes = { heute: renderToday, uebungen: renderLibrary, welt: renderWorld, fortschritt: renderProgress, profil: renderProfile, neu: renderOnboarding, koerper: renderKoerper, ernaehrung: renderErnaehrung, kalender: renderKalender, import: renderImporte, mehr: renderMore };
-const TAB_OF = { welt: 'uebungen', fortschritt: 'mehr', profil: 'mehr', ernaehrung: 'koerper', kalender: 'uebungen', import: 'mehr' };
+const routes = { heute: renderToday, uebungen: renderLibrary, welt: renderWorld, fortschritt: renderProgress, profil: renderProfile, neu: renderOnboarding, koerper: renderKoerper, ernaehrung: renderErnaehrung, kalender: renderKalender, import: renderImporte, rolle: renderAusdauer, lauf: renderAusdauer, einheit: renderAusdauer, mehr: renderMore };
+const TAB_OF = { welt: 'uebungen', fortschritt: 'mehr', profil: 'mehr', ernaehrung: 'koerper', kalender: 'uebungen', import: 'mehr', rolle: 'uebungen', lauf: 'uebungen', einheit: 'uebungen' };
 
 // ---------- Navigation (ab v0.17.0) ----------
 // Handy: Tabbar Heute · Training · Start · Körper · Mehr. PC (ab 1000 px): Seitenleiste mit denselben Gruppen.
 // Es stehen nur Bereiche drin, die es wirklich gibt – neue kommen mit ihren Etappen dazu.
 const NAV = [
   { group: 'Heute', items: [['heute', 'Übersicht', 'sun']] },
-  { group: 'Training', items: [['uebungen', 'Training & Übungen', 'dumbbell'], ['kalender', 'Kalender', 'calendar']] },
+  { group: 'Training', items: [['uebungen', 'Training & Übungen', 'dumbbell'], ['kalender', 'Kalender', 'calendar'], ['rolle', 'Rolle', 'bike'], ['lauf', 'Laufen', 'run']] },
   { group: 'Körper', items: [['koerper', 'Gewicht & Maße', 'scale'], ['ernaehrung', 'Ernährung', 'leaf']] },
   { group: 'Auswertung', items: [['fortschritt', 'Fortschritt', 'chart']] },
   { group: 'Konto', items: [['import', 'Import', 'download'], ['profil', 'Profil & Einstellungen', 'user']] },
@@ -150,6 +152,8 @@ function renderMore(p) {
   const rows = [
     ...(p.road?.active ? [['road', 'Road to 5K', 'Phasen, Kriterien, Belastungstests und Wettkampftermin', 'flag']] : []),
     ['kalender', 'Kalender', 'Tag, Woche, Monat, Jahr · verschieben, Urlaub/krank, eigene Termine, Export', 'calendar'],
+    ['rolle', 'Rolle', 'Fahrten, Watt und Puls im Vergleich, FTP-Zonen, Zwift-Workouts', 'bike'],
+    ['lauf', 'Laufen', 'Geh-Lauf-Timer, Pace, Laufanteil, Bestwerte, Schuhe', 'run'],
     ['fortschritt', 'Fortschritt', 'Wochenübersicht, Einheiten, Bestwerte und Abzeichen', 'chart'],
     ['koerper', 'Gewicht & Maße', 'Gewicht mit 7-Tage-Schnitt, Zwischenziele, Bauchumfang und weitere Werte', 'scale'],
     ['ernaehrung', 'Ernährung & Trinken', 'Mahlzeiten, eigene Lebensmittel und Rezepte, Makros, Wochenübersicht', 'leaf'],
@@ -165,6 +169,14 @@ function renderMore(p) {
 
 function renderKoerper(p, arg) {
   renderBody(view, p, { finishUpdate, rerender: () => { const y = scrollY; renderKoerper(store.activeProfile(), arg); scrollTo(0, y); } }, arg);
+}
+const ausdauerState = {};
+function renderAusdauer(p, arg) {
+  const name = location.hash.replace(/^#\/?/, '').split('/')[0];
+  const ctx = { finishUpdate, state: ausdauerState, settings: () => store.getState().settings, rerender: () => { const y = scrollY; renderAusdauer(store.activeProfile(), arg); scrollTo(0, y); } };
+  if (name === 'einheit') renderEinheit(view, p, ctx, arg);
+  else if (name === 'lauf') renderLauf(view, p, ctx);
+  else renderRolle(view, p, ctx);
 }
 function renderImporte(p) {
   renderImport(view, p, { finishUpdate, rerender: () => { const y = scrollY; renderImporte(store.activeProfile()); scrollTo(0, y); } });
@@ -523,7 +535,7 @@ function renderToday(p) {
 // ---------- Road to 5K (ab v0.14.0) ----------
 const TYPE_SHORT = { rad: 'Rolle', gehen: 'Gehen', zuegig: 'Zügig', lauf: 'Lauf', kraft: 'Kraft', mobil: 'Mobil', regen: 'Locker', ruhe: 'Ruhe', wettkampf: 'Rennen' };
 // Erledigt: Road-Einheit oder importierte Aktivität der geplanten Art (z. B. Zwift-Fahrt am Rad-Tag)
-const roadDoneToday = (p, today, type) => p.sessions.filter((x) => x.date === today && !x.partial && (x.slot === road.ROAD_SLOT || (x.slot === 'import' && type && (SPORT_TYPE[x.sport] === type || (type === 'zuegig' && x.sport === 'gehen')))));
+const roadDoneToday = (p, today, type) => p.sessions.filter((x) => x.date === today && !x.partial && (x.slot === road.ROAD_SLOT || ((x.slot === 'import' || x.slot === 'lauftimer') && type && (SPORT_TYPE[x.sport] === type || (type === 'zuegig' && x.sport === 'gehen')))));
 
 /** Kopf: Phasenleiste (5 Abschnitte) und Countdown. Tippen öffnet Phase & Kriterien. */
 function roadHead(p, today) {
@@ -667,6 +679,8 @@ function startRoadSession(p, { long = false } = {}) {
     addSession(p, {
       date: today, slot: road.ROAD_SLOT, ...(res.partial ? { partial: true } : {}), feedback: res.partial ? 'passt' : res.feedback,
       durationSec: res.durationSec, title: c.title, type: c.type, phase: c.phase, cats: catSeconds(c, res.durationSec),
+      // Plan (Rolle: Abschnitte mit %FTP) bzw. Gehen/Laufen für die Auswertung (ab v0.21.0)
+      ...(c.type === 'rad' && c.steps.some((x) => x.pct) ? { plan: road.planParts(c.steps) } : {}), ...(c.type === 'lauf' && walkRunOf(res.done) ? { walkRun: walkRunOf(res.done) } : {}),
       ...(c.level !== 'ok' || c.type !== c.planned || c.wanted ? { adjusted: true } : {}), ...(res.issue ? { issue: true } : {}), ...(res.rated ? { rated: res.rated } : {}),
       ...(c.readiness != null ? { readiness: c.readiness } : {}), ...(res.hurt?.length ? { hurt: res.hurt } : {}),
     });
