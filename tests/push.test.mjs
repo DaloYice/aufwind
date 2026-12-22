@@ -158,3 +158,19 @@ test('Worker: sendet einmal, überspringt Erledigtes, entfernt abgelaufene Abos'
   assert.equal(s3.removed, 1);
   assert.ok(!env.AUFWIND_SYNC.m.has(`push:${ID}`));
 });
+
+test('API ab v0.24.0: weitere Arten und Ruhezeit werden gesäubert gespeichert, Unbekanntes abgelehnt', async () => {
+  const env = { AUFWIND_SYNC: fakeKV() };
+  const sub = await realSubscription();
+  const people = [{ pid: 'p1abc', name: 'Clemens', morning: '07:30', evening: '', quiet: { from: '22:00', to: '07:00' },
+    extra: [{ k: 'weight', s: 'weight', at: '07:15', w: [0, 3], gewicht: 104 }, { k: 'training', s: 'training', at: '17:00', d: ['2026-12-22'] }] }];
+  assert.equal((await api(env, { action: 'subscribe', id: ID, secret: SECRET, sub, tz: 'Europe/Berlin', people })).status, 200);
+  const rec = JSON.parse(env.AUFWIND_SYNC.m.get(`push:${ID}`));
+  assert.deepEqual(rec.people[0].quiet, { from: '22:00', to: '07:00' });
+  assert.equal(rec.people[0].extra.length, 2);
+  assert.ok(!JSON.stringify(rec).includes('104'), 'unbekannte Felder werden nicht gespeichert');
+  const bad = [{ ...people[0], extra: [{ k: 'gewicht', s: 'gewicht', at: '07:15' }] }];
+  assert.equal((await api(env, { action: 'subscribe', id: ID, secret: SECRET, sub, people: bad })).status, 400);
+  assert.equal((await api(env, { action: 'done', pid: 'p1abc', date: '2026-12-22', slot: 'weight' })).status, 200);
+  assert.equal((await api(env, { action: 'done', pid: 'p1abc', date: '2026-12-22', slot: 'water0900' })).status, 400);
+});

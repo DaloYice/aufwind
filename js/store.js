@@ -3,6 +3,7 @@ import { toKey } from './core/dates.js';
 import { normalizeRecords, addLogEntry, removeLogEntry, restoreLogEntry } from './core/records.js';
 import { emptyFood } from './core/food.js';
 import { emptyCal } from './core/calendar.js';
+import { defaults as notifyDefaults } from './core/remind.js';
 
 const KEY = 'aufwind:v1';
 const listeners = new Set();
@@ -31,6 +32,9 @@ export function migrate(p) {
   p.body ??= { target: p.road?.targetWeight ?? null, milestones: [], reached: {} };
   p.body.milestones ||= [];
   p.body.reached ||= {};
+  // ab v0.24.0: weitere Erinnerungen (alle aus), Ruhezeit
+  if (!p.notify) p.notify = notifyDefaults();
+  else { const d = notifyDefaults(); for (const k of Object.keys(d)) if (p.notify[k] === undefined) p.notify[k] = d[k]; }
   // Ernährung (ab v0.18.0): Lebensmittel, Rezepte, Vorlagen, Tagebuch je Tag, bestätigte Ziele
   p.food ??= emptyFood();
   // Kalender (ab v0.19.0): Status je Tag, geänderte Tagesart, Zeitwahl, eigene Einheiten und Termine
@@ -51,6 +55,7 @@ export function migrate(p) {
 }
 
 let state = load();
+let wiped = false; // nach „Alle Daten löschen“ nichts mehr schreiben
 
 function load() {
   try {
@@ -68,6 +73,7 @@ function load() {
 }
 
 function persist(meta) {
+  if (wiped) return;
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
@@ -157,6 +163,13 @@ export function deleteProfile(id) {
   state.deletedProfiles = [...new Set([...(state.deletedProfiles || []), id])];
   if (state.activeId === id) state.activeId = state.profiles[0]?.id || null;
   save();
+}
+
+/** Alles löschen (ab v0.24.0): Speicher leeren, danach nichts mehr zurückschreiben. */
+export function wipe() {
+  wiped = true;
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('aufwind')) localStorage.removeItem(k); } catch { /* ignorieren */ }
+  state = empty();
 }
 
 export function exportJSON() {

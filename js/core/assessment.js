@@ -5,7 +5,7 @@ export const LEVELS = [
   { n: 1, name: 'Basis', desc: 'Kraft und Beweglichkeit im Sitzen – das Fundament. 5–8 Minuten.', color: '#7cb87e' },
   { n: 2, name: 'Aufbau', desc: 'Sitzen und Stehen mit Stütze, erste Gehrunden. 8–12 Minuten.', color: '#5aa6a6' },
   { n: 3, name: 'Bewegung', desc: 'Frei stehend, gelenkschonend, zwei Runden. 12–18 Minuten.', color: '#5b8bd9' },
-  { n: 4, name: 'Aktiv', desc: 'Körpergewicht-Kraft auch am Boden, mehr Tempo. 15–25 Minuten.', color: '#9a6bd6' },
+  { n: 4, name: 'Aktiv', desc: 'Körpergewicht-Kraft auch am Boden, mehr Tempo. 15–25 Minuten.', color: '#8a5acb' },
   { n: 5, name: 'Sportlich', desc: 'Drei Runden, kurze Pausen, erste Intervalle. 20–30 Minuten.', color: '#d9675b' },
   { n: 6, name: 'Athletisch', desc: 'Sprünge, Plyometrie und HIIT, harte Liegestütz-Varianten. 25–35 Minuten.', color: '#e0803a' },
   { n: 7, name: 'Leistung', desc: 'Vier Runden, einbeinige Kraft, explosive Sprünge, kurze Pausen. 30–40 Minuten.', color: '#c9452f' },

@@ -101,8 +101,10 @@ function renderPains(view, p, ctx) {
     ${journalTabs('tagebuch/beschwerden')}
     <section class="panel"><div class="panel-head"><h2>Wo zwickt es?</h2></div>
       <p class="small muted" style="margin-top:0">Tippe auf die Stelle. Farbig: Einträge der letzten 14 Tage. Auf der Vorderansicht ist links im Bild deine rechte Seite.</p>
-      <div class="bodymaps">${bodySVG('front', items('front'), { title: 'Beschwerdekarte vorne' })}${bodySVG('back', items('back'), { title: 'Beschwerdekarte hinten' })}</div>
+      <div class="bodymaps" data-target-alt="pn-pick">${bodySVG('front', items('front'), { title: 'Beschwerdekarte vorne' })}${bodySVG('back', items('back'), { title: 'Beschwerdekarte hinten' })}</div>
       <div class="bm-legend small"><span><i class="lv0"></i>nichts</span><span><i class="lv1"></i>leicht 1–3</span><span><i class="lv2"></i>mittel 4–6</span><span><i class="lv3"></i>stark 7–10</span></div>
+      <label class="field" style="margin-top:var(--s3)"><span>Oder Stelle aus der Liste wählen</span><select id="pn-pick"><option value="">Stelle wählen …</option>
+        ${['front', 'back'].map((v) => `<optgroup label="${v === 'front' ? 'Vorne' : 'Hinten'}">${Object.entries(J.REGIONS).filter(([, r]) => r.view === v).map(([k]) => `<option value="${k}">${esc(J.regionLabel(k))}</option>`).join('')}</optgroup>`).join('')}</select></label>
     </section>
     <section class="panel"><div class="panel-head"><h2>Auffälligkeiten</h2><span class="small muted">letzte 4 Wochen</span></div>
       ${pat.length ? `<ul class="trend-lines">${pat.map((x) => `<li>${x.recommend ? '<b>' : ''}${esc(x.text)}${x.recommend ? '</b>' : ''}</li>`).join('')}</ul>` : '<p class="small" style="margin:0">Keine wiederkehrenden, starken oder zunehmenden Beschwerden in den Einträgen.</p>'}
@@ -122,6 +124,7 @@ function renderPains(view, p, ctx) {
     </section>`;
   bindTips(view);
   const open = (id) => painSheet(p, ctx, id);
+  $('#pn-pick', view)?.addEventListener('change', (e) => { if (e.target.value) open(e.target.value); });
   $$('[data-region]', view).forEach((r) => {
     r.addEventListener('click', () => open(r.dataset.region));
     r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r.dataset.region); } });

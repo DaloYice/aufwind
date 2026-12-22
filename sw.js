@@ -1,5 +1,5 @@
 // Service Worker: Network-First für App-Dateien (immer aktuell), Cache als Offline-Fallback.
-const CACHE = 'aufwind-v24';
+const CACHE = 'aufwind-v25';
 const ASSETS = [
   './', './index.html', './css/app.css', './manifest.webmanifest', './icons/icon.svg',
   './js/app.js', './js/store.js', './js/player.js', './js/ui.js', './js/chart.js',
@@ -18,6 +18,8 @@ const ASSETS = [
   './js/views/journal.js',
   './js/views/stats.js',
   './js/core/stats.js',
+  './js/core/remind.js',
+  './js/boot.js',
   './js/views/bodymap.js',
   './js/views/endurance.js',
   './js/views/import.js',

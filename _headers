@@ -1,0 +1,9 @@
+# Sicherheits-Kopfzeilen für Cloudflare Pages (ab v0.24.0). Lokal wendet server.mjs dieselben Regeln an.
+# script-src nur eigene Dateien (keine eingebetteten Skripte); style-src erlaubt style-Attribute der Oberfläche.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Cross-Origin-Opener-Policy: same-origin

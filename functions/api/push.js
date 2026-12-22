@@ -1,5 +1,7 @@
 // Cloudflare Pages Function /api/push: Push-Abos für Erinnerungen verwalten (KV-Bindung AUFWIND_SYNC).
-// Gespeichert wird nur, was zum Erinnern nötig ist: Push-Endpunkt, Zeitzone, Vornamen und Uhrzeiten.
+import { cleanEntries, cleanQuiet } from '../../js/core/remind.js';
+// Gespeichert wird nur, was zum Erinnern nötig ist: Push-Endpunkt, Zeitzone, Vornamen, Uhrzeiten, Ruhezeit und
+// je Erinnerungsart die Tage bzw. Wochentage (ab v0.24.0) – keine Gesundheitswerte.
 // Aktionen (POST, JSON):
 //   { action: 'subscribe', id, secret, sub, tz, people }   anlegen/aktualisieren
 //   { action: 'done', pid, date, slot }                    Challenge erledigt → heute keine Erinnerung mehr
@@ -12,8 +14,9 @@ const HM = /^\d{2}:\d{2}$/;
 const B64U = /^[A-Za-z0-9_-]+$/;
 // Nur bekannte Push-Dienste – sonst könnte der Worker beliebige Adressen anfunken
 const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /^web\.push\.apple\.com$/, /\.notify\.windows\.com$/, /^push\.api\.chrome\.google\.com$/];
-const MAX = 4000;
+const MAX = 16000;
 const TTL_2_DAYS = 2 * 24 * 3600;
+const DONE_SLOTS = ['morning', 'evening', 'training', 'weight', 'checkin'];
 
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
   status,
@@ -38,7 +41,8 @@ function validSubscription(sub) {
 function validPeople(people) {
   return Array.isArray(people) && people.length >= 1 && people.length <= 8 && people.every((p) => p && PID.test(p.pid)
     && typeof p.name === 'string' && p.name.length <= 30
-    && (p.morning === '' || HM.test(p.morning)) && (p.evening === '' || HM.test(p.evening)));
+    && (p.morning === '' || HM.test(p.morning)) && (p.evening === '' || HM.test(p.evening))
+    && cleanEntries(p.extra) !== null && cleanQuiet(p.quiet) !== undefined);
 }
 
 async function handlePost(request, env) {
@@ -50,7 +54,7 @@ async function handlePost(request, env) {
   try { b = JSON.parse(text); } catch { return json({ error: 'Ungültiges JSON' }, 400); }
 
   if (b.action === 'done') {
-    if (!PID.test(b.pid || '') || !DATE.test(b.date || '') || !['morning', 'evening'].includes(b.slot)) return json({ error: 'Ungültige Angaben' }, 400);
+    if (!PID.test(b.pid || '') || !DATE.test(b.date || '') || !DONE_SLOTS.includes(b.slot)) return json({ error: 'Ungültige Angaben' }, 400);
     await kv.put(`pushdone:${b.pid}:${b.date}:${b.slot}`, '1', { expirationTtl: TTL_2_DAYS });
     return json({ ok: true });
   }
@@ -72,7 +76,8 @@ async function handlePost(request, env) {
     const rec = {
       h, tz, at: new Date().toISOString(),
       sub: { endpoint: b.sub.endpoint, keys: { p256dh: b.sub.keys.p256dh, auth: b.sub.keys.auth } },
-      people: b.people.map((p) => ({ pid: p.pid, name: p.name.trim(), morning: p.morning, evening: p.evening })),
+      people: b.people.map((p) => ({ pid: p.pid, name: p.name.trim(), morning: p.morning, evening: p.evening,
+        ...(p.off === true ? { off: true } : {}), ...(cleanQuiet(p.quiet) ? { quiet: cleanQuiet(p.quiet) } : {}), ...(cleanEntries(p.extra).length ? { extra: cleanEntries(p.extra) } : {}) })),
     };
     await kv.put(key, JSON.stringify(rec));
     return json({ ok: true });

@@ -23,6 +23,16 @@ const KV = {
   async put(k, v) { kvMap.set(k, v); },
   async delete(k) { kvMap.delete(k); },
 };
+// Dieselben Sicherheits-Kopfzeilen wie auf Cloudflare Pages (Datei _headers, nur die Regel für /*)
+let SEC = {};
+try {
+  const txt = await readFile(join(root, '_headers'), 'utf8');
+  let on = false;
+  for (const line of txt.split(/\r?\n/)) {
+    if (/^\S/.test(line) && !line.startsWith('#')) on = line.trim() === '/*';
+    else if (on && /^\s+[A-Za-z-]+:/.test(line)) { const k = line.trim().split(':')[0]; SEC[k] = line.trim().slice(k.length + 1).trim(); }
+  }
+} catch { SEC = {}; }
 const readBody = (req) => new Promise((ok) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c).toString())); });
 
 createServer(async (req, res) => {
@@ -49,7 +59,7 @@ createServer(async (req, res) => {
   }
   try {
     const data = await readFile(file);
-    res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { ...SEC, 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(data);
   } catch {
     res.writeHead(404).end('Nicht gefunden');

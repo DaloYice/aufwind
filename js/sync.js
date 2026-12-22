@@ -54,6 +54,14 @@ export async function joinSync(input) {
   return true;
 }
 
+/** Verschlüsselte Kopie auf dem Server löschen und den Abgleich auf diesem Gerät beenden (ab v0.24.0). */
+export async function deleteRemote() {
+  if (!cfg) return;
+  const r = await fetch(API + cfg.id, { method: 'DELETE', cache: 'no-store' });
+  if (!r.ok) throw new Error('Server-Kopie konnte nicht gelöscht werden');
+  leaveSync();
+}
+
 export function leaveSync() {
   cfg = null;
   persist();

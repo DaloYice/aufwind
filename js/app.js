@@ -19,7 +19,8 @@ import { EXERCISES, CATEGORIES, POSITIONS, EQUIPMENT, byId, fitsGear, gearOf } f
 import { PROGRAMS, programById, programState, programSession } from './data/programs.js';
 import { mountFigure, hasFigure, renderStatic } from './figure.js';
 import { confetti, haptic } from './confetti.js';
-import { startSync, syncNow, syncCode, syncStatus, onSyncStatus, setupSync, joinSync, leaveSync, syncLink, qrSVG } from './sync.js';
+import { startSync, syncNow, syncCode, syncStatus, onSyncStatus, setupSync, joinSync, leaveSync, syncLink, qrSVG, deleteRemote } from './sync.js';
+import { allStreams, putStream, deleteStreams, clearStreams, dropDatabase } from './db.js';
 import { formatCode } from './core/syncdata.js';
 import { renderDashboard, bindTips } from './dashboard.js';
 import { renderBody, weightSheet, weightTileHTML } from './views/body.js';
@@ -32,9 +33,10 @@ import { walkRunOf } from './core/endurance.js';
 import { renderJournal } from './views/journal.js';
 import { renderStats } from './views/stats.js';
 import { SPORT_TYPE } from './core/importers.js';
-import { startReminders, enableNotifications, notifySupported, pushSupport, pushActive, enablePush, disablePush, syncPush, reportDone } from './reminders.js';
+import { startReminders, enableNotifications, notifySupported, pushSupport, pushActive, enablePush, disablePush, syncPush, reportDone, notifyEntries } from './reminders.js';
+import { KINDS as NOTIFY_KINDS, DOW_SHORT, waterTimes, inQuiet, toMin, payloadFor } from './core/remind.js';
 
-const VERSION = '0.23.0';
+const VERSION = '0.24.0';
 const SLOT_NAMES = { morning: 'Morgen-Challenge', evening: 'Abend-Challenge', program: 'Programm', extra: 'Andere Bewegung', custom: 'Training nach Wunsch', road: 'Road to 5K' };
 const view = $('#view');
 const tabbar = $('#tabbar');
@@ -228,6 +230,7 @@ function route() {
   enterTimer = setTimeout(() => view.classList.remove('enter'), 700);
   (routes[name] || renderToday)(p, arg);
   updateGoButton();
+  if (p) reportDone(p); // Erledigtes (auch Gewicht, Check-in) an den Push-Dienst melden
   window.scrollTo(0, 0);
 }
 let currentRoute = '';
@@ -311,7 +314,7 @@ function renderOnboarding() {
       html = `<div class="hero-emoji">🎯</div>
         <h1 class="center">Dein Startlevel</h1>
         <div class="card center stack">
-          <div><span class="level-badge" style="background:${L.color}">Level ${L.n} · ${esc(L.name)}</span></div>
+          <div><span class="level-badge" style="background:${L.color};color:${inkFor(L.color)}">Level ${L.n} · ${esc(L.name)}</span></div>
           <div class="level-scale">${LEVELS.map((l) => `<i style="${l.n <= L.n ? `background:${L.color}` : ''}"></i>`).join('')}</div>
           <p>${esc(L.desc)}</p>
           ${r.bmi ? `<p class="small muted">BMI ${r.bmi} (${esc(r.bmiClass)})</p>` : ''}
@@ -1623,6 +1626,15 @@ function renderProgress(p) {
   if (progTab === 'rekorde') { $$('[data-ex]').forEach((b) => b.addEventListener('click', () => showExercise(p, b.dataset.ex))); drawThumbs(); }
 }
 
+/** Schriftfarbe mit dem besseren Kontrast auf einer Hintergrundfarbe (#rrggbb). */
+function inkFor(hex) {
+  const c = /^#([0-9a-f]{6})$/i.exec(hex || '');
+  if (!c) return '#fff';
+  const L = [0, 2, 4].map((i) => { const v = parseInt(c[1].slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  const lum = 0.2126 * L[0] + 0.7152 * L[1] + 0.0722 * L[2];
+  return (1.05 / (lum + 0.05)) >= ((lum + 0.05) / 0.0613) ? '#fff' : '#1a1b1e';
+}
+
 /** Medaillen-Farbe je Abzeichen-Gruppe. */
 function medalColor(id) {
   if (/^serie|fruehaufsteher|abendroutine|doppelpack/.test(id)) return '#ff9f43';
@@ -1662,7 +1674,7 @@ function renderProfile(p) {
       </section>
 
       <section class="card stack"><h2>Level & Ziele</h2>
-        <div><span class="level-badge" style="background:${L.color}">Level ${L.n} · ${esc(L.name)}</span></div>
+        <div><span class="level-badge" style="background:${L.color};color:${inkFor(L.color)}">Level ${L.n} · ${esc(L.name)}</span></div>
         <p class="small muted" style="margin:0">${esc(L.desc)}</p>
         <label class="field"><span>Level manuell ändern</span><select id="lvl">${LEVELS.map((l) => `<option value="${l.n}" ${l.n === p.level ? 'selected' : ''}>Level ${l.n} – ${esc(l.name)}</option>`).join('')}</select></label>
         <div class="grid2">
@@ -1689,6 +1701,7 @@ function renderProfile(p) {
         ${pushHTML()}
         <label class="check" ${pushActive() || pushSupport() === 'ok' ? 'hidden' : ''}><input type="checkbox" id="notify" ${s.settings.notify && notifyState === 'granted' ? 'checked' : ''} ${notifyState === 'unsupported' || notifyState === 'denied' ? 'disabled' : ''}>
           <span>Benachrichtigung zur Erinnerungszeit<br><span class="small muted">${notifyState === 'denied' ? 'Benachrichtigungen sind im Browser blockiert – bitte dort erlauben.' : notifyState === 'unsupported' ? 'Dieser Browser unterstützt keine Benachrichtigungen.' : 'Funktioniert, solange Aufwind geöffnet ist (auch im Hintergrund). Für zuverlässige Erinnerungen zusätzlich den Kalender nutzen.'}</span></span></label>
+        ${notifyHTML(p, s)}
         <button class="btn soft" id="ics">Kalender-Erinnerung herunterladen (.ics)</button>
       </section>
 
@@ -1716,11 +1729,18 @@ function renderProfile(p) {
 
       ${syncSectionHTML()}
 
-      <section class="card stack"><h2>Daten</h2>
-        <p class="small muted" style="margin:0">Alles ist nur auf diesem Gerät gespeichert. Mach ab und zu eine Sicherung.</p>
-        <button class="btn soft" id="export">Sicherung exportieren</button>
+      <section class="card stack" id="data-card"><h2>Daten und Datenschutz</h2>
+        <ul class="trend-lines small" style="margin:0">
+          <li><b>Auf diesem Gerät:</b> alle Profile und Einträge im Browser-Speicher, Verläufe importierter Einheiten (Puls, Watt, Strecke) in der Browser-Datenbank.</li>
+          ${syncCode() ? '<li><b>Geräte-Abgleich:</b> zusätzlich eine verschlüsselte Kopie auf dem Server – lesbar nur mit deinem Verbindungscode.</li>' : ''}
+          ${pushActive() ? '<li><b>Push-Erinnerungen:</b> Der Server kennt Vornamen, Zeitzone, Uhrzeiten und Erinnerungstage – keine Gesundheitswerte.</li>' : ''}
+          <li>Kein Konto, keine Werbung, keine Weitergabe. Aufwind ist kein Medizinprodukt; eine rechtliche Prüfung (z. B. DSGVO) hat nicht stattgefunden.</li>
+        </ul>
+        <button class="btn soft" id="export">Sicherung exportieren (alle Profile, mit Verläufen)</button>
         <label class="btn soft">Sicherung importieren<input type="file" id="import" accept="application/json,.json" hidden></label>
+        <p class="small muted" style="margin:0">Einzelne Einträge löschst du direkt dort, wo sie stehen (Einheiten, Gewicht, Mahlzeiten, Beschwerden, Tagebuch, Importe).</p>
         <button class="btn danger" id="delete">Profil „${esc(p.name)}“ löschen</button>
+        <button class="btn danger ghost" id="wipe">Alle Daten auf diesem Gerät löschen</button>
       </section>
 
       <section class="warn small"><b>⚕️ Wichtig:</b> Aufwind ersetzt keine ärztliche Beratung. Bei Vorerkrankungen vor dem Start ärztlich abklären lassen.
@@ -1773,6 +1793,7 @@ function renderProfile(p) {
     startReminders();
   });
   $('#ics').addEventListener('click', () => { saveRem(); download('aufwind-erinnerungen.ics', buildICS(p), 'text/calendar'); });
+  bindNotify(p);
   $('#set-speech').addEventListener('change', (e) => { s.settings.speech = e.target.checked; store.save(); });
   $$('[data-fs]').forEach((b) => b.addEventListener('click', () => { s.settings.fontSize = b.dataset.fs; applyFontSize(); store.save(); renderProfile(p); $(`[data-fs="${b.dataset.fs}"]`)?.focus(); }));
   $$('[data-theme-set]').forEach((b) => b.addEventListener('click', () => { s.settings.theme = b.dataset.themeSet; applyFontSize(); store.save(); renderProfile(p); $(`[data-theme-set="${b.dataset.themeSet}"]`)?.focus(); }));
@@ -1781,19 +1802,96 @@ function renderProfile(p) {
   $('#fam-goal')?.addEventListener('change', (e) => { const v = Number(e.target.value); if (v > 0) { s.settings.familyGoal = v; s.settings.familyGoalAt = new Date().toISOString(); store.save(); toast('Familienziel gespeichert'); } });
   $$('[data-switch]').forEach((b) => b.addEventListener('click', () => { store.switchProfile(b.dataset.switch); location.hash = '#/heute'; }));
   bindSyncSection(p);
-  $('#export').addEventListener('click', () => download(`aufwind-sicherung-${toKey()}.json`, store.exportJSON()));
+  $('#export').addEventListener('click', async () => {
+    const data = JSON.parse(store.exportJSON());
+    data.streams = await allStreams().catch(() => ({}));
+    download(`aufwind-sicherung-${toKey()}.json`, JSON.stringify(data));
+  });
   $('#import').addEventListener('change', async (e) => {
     const f = e.target.files[0];
     if (!f) return;
     if (!confirm('Die Sicherung ersetzt alle aktuellen Daten auf diesem Gerät. Fortfahren?')) return;
-    try { store.importJSON(await f.text()); toast('Sicherung geladen ✓'); route(); } catch (err) { toast(err.message); }
+    try {
+      const text = await f.text();
+      store.importJSON(text);
+      const streams = JSON.parse(text).streams || {};
+      for (const [id, st] of Object.entries(streams)) if (st) await putStream(id, st).catch(() => {});
+      toast('Sicherung geladen ✓'); route();
+    } catch (err) { toast(err.message); }
   });
   $('#delete').addEventListener('click', () => {
-    if (prompt(`Zum Löschen bitte „${p.name}“ eintippen:`) === p.name) { store.deleteProfile(p.id); location.hash = '#/heute'; route(); }
+    if (prompt(`Zum Löschen bitte „${p.name}“ eintippen:`) === p.name) {
+      deleteStreams(p.sessions.filter((x) => x.hasStream).map((x) => x.id)); // auch die Verläufe in der Browser-Datenbank
+      store.deleteProfile(p.id); location.hash = '#/heute'; route();
+    }
+  });
+  $('#wipe').addEventListener('click', () => wipeAll());
+}
+
+/** Alle Daten löschen (§28): Profile, Verläufe, Push-Abo, wahlweise die Server-Kopie des Abgleichs. */
+function wipeAll() {
+  const s = store.getState();
+  const sync = !!syncCode();
+  openSheet(`<h2>Alle Daten löschen</h2>
+    <p>Gelöscht werden auf diesem Gerät: <b>${s.profiles.length} ${s.profiles.length === 1 ? 'Profil' : 'Profile'}</b> mit allen Einheiten, Messwerten, Mahlzeiten, Beschwerden und Tagebuch, die Verläufe importierter Einheiten und die Einstellungen.${pushActive() ? ' Das Push-Abo wird beim Server abgemeldet.' : ''}</p>
+    ${sync ? '<label class="check"><input type="checkbox" id="w-remote" checked><span>Auch die verschlüsselte Kopie auf dem Server löschen<br><span class="small muted">Andere verbundene Geräte behalten ihre eigenen Daten, gleichen danach aber nicht mehr ab.</span></span></label>' : ''}
+    <p class="small muted">Das lässt sich nicht rückgängig machen. Exportiere vorher eine Sicherung, wenn du die Daten behalten willst.</p>
+    <label class="field"><span>Zum Bestätigen LÖSCHEN eintippen</span><input id="w-confirm" autocomplete="off" autocapitalize="characters"></label>
+    <div class="row"><button class="btn ghost" id="w-cancel">Abbrechen</button><button class="btn danger" id="w-go" disabled style="flex:1">Endgültig löschen</button></div>`);
+  const go = $('#w-go');
+  $('#w-confirm').addEventListener('input', (e) => { go.disabled = e.target.value.trim().toUpperCase() !== 'LÖSCHEN'; });
+  $('#w-cancel').addEventListener('click', () => closeSheet());
+  go.addEventListener('click', async () => {
+    go.disabled = true; go.textContent = 'Lösche …';
+    const problems = [];
+    if (pushActive()) await disablePush().catch(() => problems.push('Push-Abo'));
+    if (sync && $('#w-remote')?.checked) await deleteRemote().catch(() => problems.push('Server-Kopie'));
+    else if (sync) leaveSync();
+    await clearStreams().catch(() => {});
+    await dropDatabase();
+    store.wipe();
+    if (problems.length) alert(`Auf diesem Gerät ist alles gelöscht. Nicht erreicht: ${problems.join(', ')} – bitte später erneut versuchen (Server offline?).`);
+    location.replace(`${location.pathname}#/neu`);
+    location.reload();
   });
 }
 
 /** Schalter für Push-Erinnerungen (nur wenn der Server eingerichtet ist). */
+/** Weitere Erinnerungen (§26): je Art an/aus mit Uhrzeit, Ruhezeit, alles aus. */
+function notifyHTML(p, s) {
+  const n = p.notify;
+  const via = pushActive() ? 'Sie kommen per Push, auch bei geschlossener App.' : s.settings.notify ? 'Sie kommen, solange Aufwind geöffnet ist oder im Hintergrund läuft.' : 'Schalte oben Push oder die Benachrichtigung ein – sonst bleiben sie stumm. Oder lade sie als Kalenderdatei.';
+  const time = (k, key = 'at', v = n[k]?.[key]) => `<input type="time" data-nt-at="${k}:${key}" value="${esc(v || '')}" aria-label="${esc(NOTIFY_KINDS[k].label)} – Uhrzeit" ${n.off || !n[k]?.on ? 'disabled' : ''}>`;
+  const quietWarn = (k) => (k !== 'water' && n[k]?.on && n.quiet && inQuiet(toMin(n[k].at), n.quiet) ? '<span class="small nt-warn">liegt in der Ruhezeit – kommt nicht</span>' : '');
+  const row = (k) => {
+    const d = NOTIFY_KINDS[k];
+    const extra = k === 'weight' ? `<div class="chips-select nt-days" role="group" aria-label="Wochentage für Gewicht">${DOW_SHORT.map((t, i) => { const on = (n.weight.w || []).includes(i); return `<button type="button" aria-pressed="${on}" class="${on ? 'selected' : ''}" data-nt-w="${i}" ${n.off || !n.weight.on ? 'disabled' : ''}>${t}</button>`; }).join('')}</div>`
+      : k === 'water' ? `<div class="nt-water"><label>von ${time('water', 'from')}</label><label>bis ${time('water', 'to')}</label><label>alle <select data-nt-every aria-label="Abstand in Stunden" ${n.off || !n.water.on ? 'disabled' : ''}>${[1, 2, 3, 4].map((h) => `<option value="${h}" ${Number(n.water.every) === h ? 'selected' : ''}>${h} h</option>`).join('')}</select></label></div>${n.water.on ? `<span class="small muted">${waterTimes(n.water).filter((t) => !inQuiet(toMin(t), n.quiet)).join(' · ') || 'keine Zeit außerhalb der Ruhezeit'}</span>` : ''}` : '';
+    return `<li class="nt-row"><label class="check"><input type="checkbox" data-nt="${k}" ${n[k]?.on ? 'checked' : ''} ${n.off ? 'disabled' : ''}><span>${esc(d.label)}<br><span class="small muted">${esc(d.hint)}</span></span></label>
+      ${k === 'water' ? '' : time(k)}${extra}${quietWarn(k)}</li>`;
+  };
+  const next = notifyEntries(p).filter((e) => e.d).map((e) => e.d.length).reduce((a, b) => a + b, 0);
+  return `<div class="nt-box" id="nt-box"><h3>Weitere Erinnerungen</h3><p class="small muted" style="margin:0">Alle sind freiwillig und starten ausgeschaltet. ${via}</p>
+    <ul class="nt-list">${Object.keys(NOTIFY_KINDS).map(row).join('')}</ul>
+    <div class="nt-quiet"><label class="check"><input type="checkbox" id="nt-qon" ${n.quiet ? 'checked' : ''} ${n.off ? 'disabled' : ''}><span>Ruhezeit – keine Erinnerung</span></label>
+      <label>von <input type="time" id="nt-qf" value="${esc(n.quiet?.from || '22:00')}" ${n.off || !n.quiet ? 'disabled' : ''}></label><label>bis <input type="time" id="nt-qt" value="${esc(n.quiet?.to || '07:00')}" ${n.off || !n.quiet ? 'disabled' : ''}></label></div>
+    <p class="small muted">Die Ruhezeit gilt auch für Morgen- und Abend-Challenge. Trainings-Erinnerungen entfallen an Tagen, die im Kalender als krank, Urlaub oder trainingsfrei markiert sind, und wenn der Check-in Krankheit oder akute Beschwerden meldet.${next ? ` Termine sind für die nächsten 21 Tage geplant und werden bei jedem Öffnen erneuert.` : ''}</p>
+    <label class="check nt-off"><input type="checkbox" id="nt-off" ${n.off ? 'checked' : ''}><span><b>Alle Erinnerungen für ${esc(p.name)} ausschalten</b><br><span class="small muted">Auch Morgen- und Abend-Challenge. Die Einstellungen bleiben erhalten.</span></span></label></div>`;
+}
+function bindNotify(p) {
+  const box = $('#nt-box');
+  if (!box) return;
+  const commit = (focusSel) => { store.save(); syncPush(); startReminders(); renderProfile(p); if (focusSel) $(focusSel)?.focus(); };
+  const n = p.notify;
+  $$('[data-nt]', box).forEach((c) => c.addEventListener('change', () => { n[c.dataset.nt].on = c.checked; commit(`[data-nt="${c.dataset.nt}"]`); }));
+  $$('[data-nt-at]', box).forEach((c) => c.addEventListener('change', () => { const [k, key] = c.dataset.ntAt.split(':'); if (c.value) { n[k][key] = c.value; commit(`[data-nt-at="${c.dataset.ntAt}"]`); } }));
+  $$('[data-nt-w]', box).forEach((b) => b.addEventListener('click', () => { const i = Number(b.dataset.ntW); const w = n.weight.w || []; n.weight.w = w.includes(i) ? w.filter((x) => x !== i) : [...w, i].sort(); commit(`[data-nt-w="${i}"]`); }));
+  $('[data-nt-every]', box)?.addEventListener('change', (e) => { n.water.every = Number(e.target.value); commit('[data-nt-every]'); });
+  $('#nt-qon').addEventListener('change', (e) => { n.quiet = e.target.checked ? { from: '22:00', to: '07:00' } : null; commit('#nt-qon'); });
+  ['#nt-qf', '#nt-qt'].forEach((id) => $(id)?.addEventListener('change', () => { if ($('#nt-qf').value && $('#nt-qt').value) { n.quiet = { from: $('#nt-qf').value, to: $('#nt-qt').value }; commit(id); } }));
+  $('#nt-off').addEventListener('change', (e) => { n.off = e.target.checked; toast(n.off ? `Alle Erinnerungen für ${p.name} sind aus` : 'Erinnerungen wieder an'); commit('#nt-off'); });
+}
+
 function pushHTML() {
   const sup = pushSupport();
   if (sup === 'unconfigured') return '';
@@ -1844,9 +1942,18 @@ function buildICS(p) {
       'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
   };
   const anchor = (slot) => (p.plan?.[slot] ? ` ${p.plan[slot]}.` : '');
+  const BYDAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+  const one = (uid, date, time, title, desc, rule) => ['BEGIN:VEVENT', `UID:${uid}-${p.id}@aufwind`, `DTSTAMP:${stamp}`, `DTSTART:${date.replace(/-/g, '')}T${time.replace(':', '')}00`, 'DURATION:PT10M',
+    ...(rule ? [rule] : []), `SUMMARY:${title}`, `DESCRIPTION:${desc}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
+  const more = p.notify?.off ? [] : notifyEntries(p).flatMap((e) => {
+    const t = payloadFor(e, '');
+    if (e.d) return e.d.map((d) => one(`${e.s}-${d}`, d, e.at, `Aufwind: ${t.title}`, t.body));
+    return [one(e.s, toKey(), e.at, `Aufwind: ${t.title}`, t.body, e.w ? `RRULE:FREQ=WEEKLY;BYDAY=${e.w.map((i) => BYDAY[i]).join(',')}` : 'RRULE:FREQ=DAILY')];
+  });
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Aufwind//DE', 'CALSCALE:GREGORIAN',
     ev('morning', p.reminders.morning, '🌅 Aufwind: Morgen-Challenge', `Ein paar Minuten für dich – öffne Aufwind.${anchor('morning')}`),
     ev('evening', p.reminders.evening, '🌙 Aufwind: Abend-Challenge', `Zeit für deine Abend-Einheit – öffne Aufwind.${anchor('evening')}`),
+    ...more,
     'END:VCALENDAR'].join('\r\n');
 }
 

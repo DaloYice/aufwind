@@ -6,14 +6,7 @@
   <title>Aufwind</title>
   <meta name="description" content="Fitness für jeden Einstieg – kleine tägliche Challenges morgens und abends.">
   <meta name="theme-color" content="#1a1b1e">
-  <script>
-    // Hell/Dunkel vor dem ersten Zeichnen setzen (kein Aufblitzen)
-    try {
-      const st = JSON.parse(localStorage.getItem('aufwind:v1') || '{}').settings || {};
-      const r = document.documentElement;
-      if (st.theme) r.dataset.theme = st.theme === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : st.theme;
-    } catch { /* ohne gespeicherte Einstellungen */ }
-  </script>
+  <script src="js/boot.js"></script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">

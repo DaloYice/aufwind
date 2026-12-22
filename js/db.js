@@ -38,6 +38,15 @@ export const deleteStream = (id) => run('streams', 'readwrite', (s) => s.delete(
 export async function deleteStreams(ids) { for (const id of ids) await deleteStream(id).catch(() => {}); }
 /** Alles löschen (z. B. beim Löschen aller Daten). */
 export const clearStreams = () => run('streams', 'readwrite', (s) => s.clear());
+/** Alle Verläufe als { id: stream } (für den vollständigen Export, ab v0.24.0). */
+export async function allStreams() {
+  const keys = await run('streams', 'readonly', (s) => s.getAllKeys()).catch(() => []);
+  const out = {};
+  for (const k of keys || []) out[k] = await getStream(k).catch(() => null);
+  return out;
+}
+/** Datenbank ganz entfernen (Löschen aller Daten). */
+export const dropDatabase = () => new Promise((ok) => { try { const r = indexedDB.deleteDatabase(NAME); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch { ok(); } });
 /** Belegter Speicher (Schätzung des Browsers), falls verfügbar. */
 export async function usage() {
   try { const e = await navigator.storage?.estimate?.(); return e ? { used: e.usage, quota: e.quota } : null; } catch { return null; }

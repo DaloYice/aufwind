@@ -1,7 +1,7 @@
 // Rauchtest „Road to 5K“ über das Chrome DevTools Protocol (headless Chrome).
 // node tools/smoke-road.mjs <projektordner> <ausgabeordner> [breite=412] [light|dark]  → Screenshots + JS-Fehler
 import { spawn } from 'node:child_process';
-import { writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { writeFileSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { enc, pack, makeFit, TCX, CSV, makeZip } from '../tests/helpers/import-fixtures.mjs';
@@ -505,6 +505,77 @@ try {
     await shot('r35-meilensteine');
   }
 
+  // 6i) Feinschliff (v0.24.0): CSP aktiv, weitere Erinnerungen, Kalenderdatei, Datenschutz-Bereich, Export mit Verläufen
+  {
+    const catchDl = `(() => { window.__dl = []; URL.createObjectURL = (b) => { window.__dl.push(b); return 'blob:aufwind-test'; }; HTMLAnchorElement.prototype.click = function () { window.__dlName = this.download; }; })()`;
+    log('CSP aktiv:', await ev(`fetch(location.href).then((r) => (r.headers.get('content-security-policy') || '').includes("script-src 'self'"))`));
+    log('Eingebettete Skripte:', await ev(`[...document.scripts].filter((x) => !x.src).length`));
+    await nav('#/profil');
+    log('Erinnerungsarten:', await ev(`document.querySelectorAll('[data-nt]').length`), '· alle aus:', await ev(`[...document.querySelectorAll('[data-nt]')].every((x) => !x.checked)`));
+    for (const k of ['training', 'weight', 'checkin', 'regen', 'weekly', 'race']) { await ev(`(() => { const c = document.querySelector('[data-nt="${k}"]'); c.checked = true; c.dispatchEvent(new Event('change')); })()`); await sleep(150); }
+    await ev(`(() => { const c = document.querySelector('[data-nt="water"]'); c.checked = true; c.dispatchEvent(new Event('change')); })()`); await sleep(200);
+    await click('[data-nt-w="5"]'); await sleep(200);
+    log('Trinkzeiten:', await ev(`document.querySelector('.nt-water + .small')?.textContent`));
+    await ev(`(() => { const t = document.querySelector('[data-nt-at="checkin:at"]'); t.value = '06:30'; t.dispatchEvent(new Event('change')); })()`); await sleep(200);
+    log('Warnung Ruhezeit:', await text('.nt-warn'));
+    const ents = await ev(`import('/js/reminders.js').then((m) => { const st = JSON.parse(localStorage.getItem('aufwind:v1')); const p = st.profiles.find((x) => x.id === st.activeId); return m.notifyEntries(p).map((e) => e.s + (e.d ? '(' + e.d.length + ' Tage)' : e.w ? '[' + e.w.join(',') + ']' : '')); })`);
+    log('Einträge:', ents.join(' '));
+    await ev(catchDl);
+    await click('#ics'); await sleep(300);
+    log('Kalenderdatei:', await ev(`window.__dl.at(-1).text().then((t) => (t.match(/BEGIN:VEVENT/g) || []).length + ' Termine, wöchentlich: ' + /FREQ=WEEKLY;BYDAY=MO/.test(t))`));
+    await shot('r36-erinnerungen');
+    await click('#nt-off'); await sleep(300);
+    log('Alles aus → Felder gesperrt:', await ev(`[...document.querySelectorAll('[data-nt]')].every((x) => x.disabled)`), '· Einträge:', await ev(`import('/js/reminders.js').then((m) => { const st = JSON.parse(localStorage.getItem('aufwind:v1')); return m.notifyEntries(st.profiles.find((x) => x.id === st.activeId)).length; })`));
+    await click('#nt-off'); await sleep(300);
+    log('Datenschutz:', (await ev(`document.querySelector('#data-card ul')?.textContent.replace(/\\s+/g, ' ').trim().slice(0, 160)`)));
+    await ev(catchDl);
+    await click('#export'); await sleep(800);
+    log('Export:', await ev(`window.__dl.at(-1).text().then((t) => { const d = JSON.parse(t); return d.app + ', Profile ' + d.profiles.length + ', Verläufe ' + Object.keys(d.streams || {}).length; })`), await ev(`window.__dlName`));
+    await click('#wipe'); await sleep(300);
+    log('Löschen-Dialog:', await text('.sheet h2'), '· Knopf gesperrt:', await ev(`document.querySelector('#w-go').disabled`));
+    await fill('#w-confirm', 'löschen'); await sleep(100);
+    log('Nach Eingabe frei:', await ev(`!document.querySelector('#w-go').disabled`));
+    await click('#w-cancel'); await sleep(300);
+    await shot('r37-datenschutz');
+  }
+
+  // 6k) Offline (§25): nach dem ersten Laden ohne Netz neu starten, Gewicht und Tagesform erfassen, Training öffnen
+  {
+    await ev(`navigator.serviceWorker.ready.then(() => new Promise((ok) => { if (navigator.serviceWorker.controller) ok(); else navigator.serviceWorker.addEventListener('controllerchange', () => ok()); setTimeout(ok, 4000); }))`);
+    await send('Page.reload'); await sleep(1500);
+    log('Service Worker steuert die Seite:', await ev(`!!navigator.serviceWorker.controller`));
+    await send('Network.enable');
+    await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await send('Page.reload'); await sleep(2000);
+    log('Offline gestartet:', await ev(`navigator.onLine === false`), '· Seite da:', await ev(`!!document.querySelector('#view h1, #view .page-head, #view .hero')`));
+    const before = (await state()).profiles[0].logs.weight.length;
+    await nav('#/koerper'); await click('#w-add'); await sleep(300);
+    await fill('#ws-val', '101.4'); await ev(`document.querySelector('#ws-form').requestSubmit()`); await sleep(500);
+    log('Gewicht offline gespeichert:', (await state()).profiles[0].logs.weight.length === before + 1);
+    await nav('#/tagebuch'); await click('[data-scale="form"][data-v="3"]'); await click('#j-save'); await sleep(300);
+    log('Tagesform offline gespeichert:', await ev(`!!JSON.parse(localStorage.getItem('aufwind:v1')).profiles[0].diary[Object.keys(JSON.parse(localStorage.getItem('aufwind:v1')).profiles[0].diary).sort().at(-1)]?.form`));
+    for (const r of ['uebungen', 'kalender', 'lauf', 'statistik']) { await nav('#/' + r); }
+    log('Seiten offline ohne Fehler geöffnet:', await ev(`!!document.querySelector('#view h1')`));
+    await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await sleep(300);
+  }
+
+  // 6j) Barrierefreiheit (v0.24.0): Prüfung je Seite mit tools/a11y-audit.js
+  {
+    const audit = readFileSync(join(proj, 'tools', 'a11y-audit.js'), 'utf8');
+    const routes = ['heute', 'uebungen', 'kalender', 'rolle', 'lauf', 'koerper', 'ernaehrung', 'tagebuch', 'tagebuch/beschwerden', 'tagebuch/muskeln', 'statistik', 'statistik/berichte', 'statistik/meilensteine', 'fortschritt', 'import', 'profil', 'mehr'];
+    const sum = { name: 0, label: 0, target: 0, contrast: 0, ids: 0, noH1: 0 };
+    const detail = [];
+    for (const r of routes) {
+      await nav('#/' + r); await sleep(300);
+      const a = await ev(audit);
+      for (const k of ['name', 'label', 'target', 'contrast', 'ids']) { sum[k] += a[k].length; if (a[k].length) detail.push(r + ' ' + k + ': ' + a[k].slice(0, 6).join(' | ')); }
+      if (!a.h1) { sum.noH1++; detail.push(r + ': keine h1'); }
+    }
+    log('A11y gesamt:', JSON.stringify(sum));
+    if (process.env.A11Y_DETAIL) for (const d of detail) console.log('   ', d);
+  }
+
   // 7) Profil: Road-Bereich + beenden
   await patch(`(p) => { p.checkins = {}; }`);
   await nav('#/profil');
@@ -512,6 +583,14 @@ try {
   await click('#road-end'); await sleep(400);
   await nav('#/heute');
   log('Nach Beenden zurück bei Challenges:', await exists('.session[class*="morning"], .session.evening, .session.morning'));
+
+  // 8) Alle Daten löschen (v0.24.0)
+  await nav('#/profil');
+  await click('#wipe'); await sleep(300);
+  await fill('#w-confirm', 'LÖSCHEN'); await sleep(100);
+  await click('#w-go'); await sleep(2500);
+  log('Nach Löschen:', await ev(`location.hash`), '· Speicher leer:', await ev(`Object.keys(localStorage).filter((k) => k.startsWith('aufwind:v1')).length === 0 || JSON.parse(localStorage.getItem('aufwind:v1')).profiles.length === 0`),
+    '· Datenbank-Verläufe:', await ev(`new Promise((ok) => { const r = indexedDB.open('aufwind'); r.onsuccess = () => { const db = r.result; if (!db.objectStoreNames.contains('streams')) { ok(0); db.close(); return; } const q = db.transaction('streams').objectStore('streams').count(); q.onsuccess = () => { ok(q.result); db.close(); }; }; r.onerror = () => ok('–'); })`));
 
   console.log(errors.length ? 'FEHLER:\n' + errors.join('\n') : 'Keine JS-Fehler.');
 } catch (e) {
